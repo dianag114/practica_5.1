@@ -84,7 +84,7 @@ test('la lateralidad del modelo y la confianza geométrica se mantienen separada
   assert.deepEqual(result.hands[0].handedness, { side: 'Left', score: 0.4 });
   assert.equal(result.hands[0].geometry.heuristicConfidence, 1);
   assert.equal(observe([hand('Right'), neutralHands[1]]).kind, 'ambiguous');
-  assert.equal(interpret([neutralHands[0]]).kind, 'lost');
+  assert.equal(interpret([neutralHands[0]]).kind, 'calibration');
 });
 
 test('calibra ambas palmas y tolera el puño derecho de la postura anterior', () => {
@@ -94,7 +94,8 @@ test('calibra ambas palmas y tolera el puño derecho de la postura anterior', ()
   assert.equal(observe(tilted, { neutral: calibration }).kind, 'neutral');
   assert.equal(observe([hand('Left', { roll: 52 }), neutralHands[1]], { neutral: calibration }).gesture, 'ORUGAS_IZQUIERDA');
   assert.ok(calibrateNeutral([hand('Left'), hand('Right', { pose: 'fist' })]));
-  assert.equal(calibrateNeutral([hand('Left')]), null);
+  assert.ok(calibrateNeutral([hand('Left')]).left);
+  assert.equal(calibrateNeutral([]), null);
   assert.equal(interpret(neutralHands).kind, 'calibration');
 });
 
@@ -229,4 +230,45 @@ test('el simulador separa la rotación de orugas de la torreta y traduce avance 
   assert.ok(turret.turret < 0);
   assert.equal(turret.heading, 0);
   assert.equal(movementTarget(pose, 'INVENTADO'), null);
+});
+
+
+test('una sola mano permite calibrar y ejecutar su movimiento automático', () => {
+  const left = calibrateNeutral([hand('Left')]);
+  assert.ok(left.left);
+  assert.equal(left.right, undefined);
+  assert.equal(interpret([hand('Left', { shiftY: -0.03 })], { neutral: left }).gesture, 'ADELANTE');
+  assert.equal(interpret([hand('Right')], { neutral: left }).kind, 'lost');
+
+  const right = calibrateNeutral([hand('Right')]);
+  assert.ok(right.right);
+  assert.equal(interpret([hand('Right', { shiftY: 0.03 })], { neutral: right }).gesture, 'EXCAVAR');
+  assert.equal(interpret([hand('Right', { pose: 'fist' })], { neutral: right }).kind, 'stop');
+});
+
+test('elegir una función admite la misma mano y conserva su centro', () => {
+  const palm = hand('Left', { sideScore: 0.2 });
+  const neutral = calibrateNeutral([palm], { mode: 'orugas' });
+  assert.ok(neutral.single);
+  const up = [hand('Left', { sideScore: 0.2, shiftY: -0.03 })];
+  assert.equal(interpret(up, { neutral, mode: 'orugas' }).gesture, 'ADELANTE');
+  assert.equal(interpret(up, { neutral, mode: 'mecanismos' }).gesture, 'DESCARGAR');
+  assert.equal(interpret([palm, hand('Right')], { neutral, mode: 'orugas' }).kind, 'ambiguous');
+});
+
+test('perder la mano que ejecutó el gesto desarma aunque la otra siga visible', () => {
+  const controller = createCommandController({ confirmMs: 250 });
+  confirmNeutral(controller);
+  controller.update(gestureObservation, 260);
+  controller.update(gestureObservation, 385);
+  controller.update(gestureObservation, 510);
+  assert.equal(controller.activeGesture, 'ORUGAS_IZQUIERDA');
+
+  const trackOtherHand = () => observe([hand('Right')], { active: controller.activeGesture });
+  assert.equal(trackOtherHand().kind, 'lost');
+  controller.update(trackOtherHand(), 530);
+  controller.update(trackOtherHand(), 640);
+  assert.deepEqual(controller.update(trackOtherHand(), 730), {
+    type: 'stop', reason: 'Se perdió la mano que controlaba el movimiento',
+  });
 });

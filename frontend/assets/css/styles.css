@@ -192,3 +192,5 @@ footer { display: flex; justify-content: space-between; gap: 12px; padding: 17px
   #gestos .gesture-grid { grid-template-columns: minmax(0,1fr); }
   .candidate { margin-inline: 10px; }
 }
+
+.mode-help { margin: 5px 0 0; color: var(--muted); font-size: 11px; }

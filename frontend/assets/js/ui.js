@@ -39,6 +39,7 @@ export function createUI(root = document) {
     wsButton,
     stopButton: get('stop'),
     sensitivitySelect: get('sensitivity'),
+    controlModeSelect: get('control-mode'),
     simulatorCanvas: get('simulator-canvas'),
     resetSimulatorButton: get('reset-simulator'),
 
@@ -49,7 +50,7 @@ export function createUI(root = document) {
     setCandidate(observation) {
       const message = observation?.gesture
         ? 'Detectado · ' + gestureNames[observation.gesture]
-        : observation?.kind === 'stop' ? 'DETENER · Ambos puños' : observation?.reason ?? 'La detección aparecerá aquí.';
+        : observation?.kind === 'stop' ? 'DETENER · ' + observation.reason : observation?.reason ?? 'La detección aparecerá aquí.';
       if (candidate.textContent !== message) candidate.textContent = message;
       const state = observation?.kind ?? 'inactive';
       if (candidate.dataset.state !== state) candidate.dataset.state = state;
@@ -66,7 +67,7 @@ export function createUI(root = document) {
       placeholderTitle.textContent = opening ? 'Abriendo cámara…' : 'La cámara está cerrada';
       placeholderHelp.textContent = opening
         ? 'Concede acceso si el navegador lo solicita.'
-        : 'Inicia la cámara y muestra ambas manos.';
+        : 'Inicia la cámara y muestra una palma.';
       startButton.disabled = active || opening;
       closeButton.disabled = !active && !opening;
       calibrateButton.disabled = !active;
@@ -89,15 +90,20 @@ export function createUI(root = document) {
       get('calibration-status').textContent = message;
     },
 
-    setSimulation({ armed, ready, calibrated }, message) {
+    setSimulation({ armed, ready }, message) {
       get('mode-status').textContent = armed ? 'Simulación local · Armada' : 'Simulación local · Desarmada';
       get('simulation-status').textContent = message;
       captureNeutralButton.disabled = !ready || armed;
-      armButton.disabled = !ready || !calibrated;
+      armButton.disabled = !ready;
       armButton.textContent = armed ? 'Desarmar simulación' : 'Armar simulación';
     },
 
     setHands(hands) {
+      if (hands) {
+        const count = hands.length;
+        const message = 'Detección local activa · ' + (count === 1 ? '1 mano' : count + ' manos');
+        if (trackingStatus.textContent !== message) trackingStatus.textContent = message;
+      }
       for (const [side, label] of Object.entries(handLabels)) {
         const count = hands?.filter((hand) => hand.side === side).length ?? 0;
         let message = '—';

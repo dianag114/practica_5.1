@@ -1,6 +1,6 @@
 # Visión IoT · Práctica 5.1
 
-Estación web independiente para interpretar gestos de ambas manos y controlar la excavadora virtual. Usa la paleta azul marino, morado, fiusha, verde neón y turquesa de la práctica 5.3. El panel inicia en simulación local y desarmado. La integración con CONTROL se hará en una etapa posterior con el vehículo físico desconectado.
+Estación web independiente para interpretar gestos con una sola mano y controlar la excavadora virtual. Usa la paleta azul marino, morado, fiusha, verde neón y turquesa de la práctica 5.3. El panel inicia en simulación local y desarmado. La integración con CONTROL se hará en una etapa posterior con el vehículo físico desconectado.
 
 [Aplicación HTTPS en Vercel](https://practica-5-1-vision-iot.vercel.app/) · [Repositorio GitHub](https://github.com/dianag114/practica_5.1)
 
@@ -15,10 +15,10 @@ python3 -m http.server 5500 --bind 127.0.0.1 --directory frontend
 Abre [localhost:5500](http://127.0.0.1:5500/). En Windows puedes usar `py` en lugar de `python3`. Con Live Server abre `frontend/index.html`. La cámara se habilita en localhost o HTTPS.
 
 1. Pulsa **Iniciar cámara** y concede permiso. El detector carga el WASM y el modelo desde el propio sitio.
-2. Muestra ambas manos. La mano izquierda se dibuja en fiusha y la derecha en turquesa. Usa **Guía de encuadre** si necesitas colocar las manos.
-3. Pulsa **Calibrar postura** y muestra las dos palmas abiertas, rectas y separadas. El panel guarda el centro cuando ambas se mantienen estables.
-4. Pulsa **Armar simulación**, vuelve al centro y espera **Postura neutra confirmada**. Desplaza una mano, mantén la otra en el centro y revisa el gesto detectado junto a la cámara. La excavadora virtual reproduce el comando confirmado.
-5. Puedes detener con ambos puños, el botón **DETENER** o **Esc**. El botón y **Esc** cierran la cámara. Una pérdida de seguimiento o un gesto ambiguo de 200 ms desarma la simulación. Tras detener, vuelve a la postura neutra y arma explícitamente.
+2. En **Automática**, muestra la izquierda para controlar las orugas o la derecha para la torreta y la pala. Si quieres controlar las dos funciones con cualquiera de tus manos, elige **Orugas** o **Torreta y pala** en **Función de la mano**.
+3. Pulsa **Armar simulación** y muestra una palma abierta y recta. Se guarda el centro de la mano visible y el panel avisa cuando se confirma la postura neutra. Usa **Calibrar postura** si quieres guardar otro centro antes de armar.
+4. Haz el movimiento y vuelve al centro para repetirlo. La detección se muestra junto a la cámara y la excavadora virtual reproduce el gesto estable. Si cambias de función, arma de nuevo.
+5. Cierra el puño, pulsa **DETENER** o usa **Esc** para detener. El botón y **Esc** cierran la cámara. La pérdida de seguimiento o una ambigüedad de 200 ms desarman la simulación.
 
 ## Carpetas y flujo
 
@@ -44,7 +44,7 @@ practica-5-1-cv-iot/
 | Módulo en `frontend/assets/js/` | Responsabilidad |
 | --- | --- |
 | `camera.js` | Solicita cámara sin audio, sincroniza video y Canvas y libera los tracks. |
-| `hand-tracker.js` | Carga Hand Landmarker en modo VIDEO con dos manos. Procesa solo fotogramas nuevos y limita la inferencia a 30 FPS. |
+| `hand-tracker.js` | Carga Hand Landmarker en modo VIDEO y admite hasta dos detecciones. Procesa solo fotogramas nuevos y limita la inferencia a 30 FPS. |
 | `gesture-engine.js` | Calcula geometría, calibración y gesto candidato, sin DOM ni llamadas de red. |
 | `command-controller.js` | Filtra por tiempo, confirma una transición estable, limita duplicados y desarma ante STOP. |
 | `simulator.js` | Representa por separado el movimiento de las orugas, la torreta y la pala en Canvas. |
@@ -57,7 +57,7 @@ MediaPipe interpreta los píxeles originales. El video y el Canvas reflejan la m
 
 ## Gestos y umbrales
 
-| Mano | Movimiento visto en el espejo | Resultado |
+| Mano en modo Automática | Movimiento visto en el espejo | Resultado |
 | --- | --- | --- |
 | Izquierda | Sube la palma | Avanzar |
 | Izquierda | Baja la palma | Retroceder |
@@ -67,9 +67,9 @@ MediaPipe interpreta los píxeles originales. El video y el Canvas reflejan la m
 | Derecha | Lleva la palma a tu derecha | Girar torreta a la derecha |
 | Derecha | Baja la palma o haz una pinza con pulgar e índice | Excavar |
 | Derecha | Sube la palma o extiende solo el índice | Descargar |
-| Ambas | Cierra ambos puños | DETENER inmediato |
+| La mano visible | Cierra el puño | DETENER inmediato |
 
-Mueve una mano a la vez y deja la otra en la postura neutra. Para repetir una acción, vuelve al centro antes de hacer el mismo gesto. El rótulo «Uninstall» del mando de referencia se interpretó como descarga de la pala en el simulador.
+Muestra una sola mano. En los modos de función manual puedes usar esa misma mano para toda la guía. Para repetir una acción, vuelve al centro antes de hacer el mismo gesto. El rótulo «Uninstall» del mando de referencia se interpretó como descarga de la pala en el simulador.
 
 Los 21 landmarks por mano incluyen la muñeca (0), el pulgar (1–4), el índice (5–8), el medio (9–12), el anular (13–16) y el meñique (17–20). El centro de la palma se calcula entre 0 y 9 y se promedia durante la calibración. Los desplazamientos se comparan con ese centro y se normalizan por el tamaño de la palma. El vector 0→9 mide la inclinación lateral izquierda. Los ángulos de los dedos permiten identificar los puños y el índice. La pinza usa la distancia 4–8 dividida entre la longitud 0–9.
 
@@ -79,7 +79,7 @@ Los 21 landmarks por mano incluyen la muñeca (0), el pulgar (1–4), el índice
 | Alta | 26 % | 165 ms |
 | Estándar | 36 % | 250 ms |
 
-La histéresis usa un umbral más bajo al regresar al centro. Dos gestos simultáneos, diagonales ambiguas o la pérdida de seguimiento durante 200 ms desarman el control. Los ocho movimientos son acciones del simulador; su asociación con códigos de AWS requiere el catálogo real.
+La histéresis usa un umbral más bajo al regresar al centro. Dos gestos simultáneos, diagonales ambiguas o la pérdida de la mano activa durante 200 ms desarman el control. Los ocho movimientos son acciones del simulador; su asociación con códigos de AWS requiere el catálogo real.
 
 ## Verificación
 
@@ -89,7 +89,7 @@ npm test
 
 Con Node.js 20 o posterior, la suite verifica las ocho acciones locales, la prioridad de STOP, el control de ráfagas, pérdidas y ambigüedad, y los clientes REST y WSS con dobles de laboratorio. También verifica el ajuste del Canvas y la liberación de la cámara.
 
-La prueba funcional usa Chromium con fotogramas de muestra de MediaPipe como cámara de prueba y ejecuta el modelo real del sitio. Verifica ambas manos y los 21 puntos, el espejo, la calibración, los ocho movimientos con desplazamientos cortos, el movimiento visible en el simulador, la pérdida de manos, los conflictos, STOP por dos puños, Escape, los permisos denegados y varios anchos de ventana. Las pruebas con cámara física, las variaciones de iluminación y la latencia real de AWS quedan pendientes.
+La prueba funcional usa Chromium con fotogramas de muestra de MediaPipe como cámara de prueba y ejecuta el modelo real del sitio. Verifica una mano visible y sus 21 puntos, la calibración al armar, los ocho movimientos y el cambio de función con la misma mano. También comprueba el movimiento visible del simulador, la pérdida de seguimiento, STOP por un puño, Escape, los permisos denegados y varios anchos de ventana. Las pruebas con cámara física, las variaciones de iluminación y la latencia real de AWS quedan pendientes.
 
 ## AWS y conexión posterior a CONTROL
 

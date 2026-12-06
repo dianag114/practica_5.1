@@ -37,6 +37,7 @@ export function createCommandController({ confirmMs = gestureTiming.confirmMs, l
     get armed() { return armed; },
     get needsNeutral() { return armed && needsNeutral; },
     get previous() { return previous; },
+    get activeGesture() { return confirmed === 'neutral' ? null : confirmed; },
     sendingEnabled: false,
 
     arm(now) {

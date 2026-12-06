@@ -12,6 +12,7 @@ const ui = createUI();
 window.lucide?.createIcons({ attrs: { 'aria-hidden': 'true' } });
 let session = null;
 let neutral = null;
+let mode = 'auto';
 let watchdog = null;
 let preparation = null;
 const camera = createCamera(ui.video, ui.overlay, () => {
@@ -46,7 +47,6 @@ function showSimulation(message) {
   ui.setSimulation({
     armed: commands.armed,
     ready: Boolean(session?.tracker) && preparation === null,
-    calibrated: neutral !== null,
   }, message);
 }
 
@@ -87,7 +87,7 @@ function resetCameraView() {
   ui.setCandidate(null);
   ui.setCameraError('');
   ui.setCalibrationStatus('Postura sin calibrar');
-  showSimulation('Inicia la cámara y calibra la postura.');
+  showSimulation('Inicia la cámara y muestra una palma.');
 }
 
 function closeCamera(reason = 'Cámara cerrada') {
@@ -148,12 +148,13 @@ ui.startButton.addEventListener('click', async () => {
         ui.setHands(hands);
         const time = performance.now();
         const aspectRatio = ui.video.videoWidth / ui.video.videoHeight;
-        const observation = interpret(hands, { aspectRatio, neutral, previous: commands.previous, profile });
-        ui.setCandidate(observation);
-        if (observation.kind === 'stop') {
-          const event = commands.stop(observation.reason);
-          showTemporalEvent(event ?? (preparation ? { type: 'stop', reason: observation.reason } : null));
-          return;
+        const observation = interpret(hands, {
+          aspectRatio, neutral, previous: commands.previous, active: commands.activeGesture, profile, mode,
+        });
+        if (preparation && observation.kind === 'stop') {
+          ui.setCandidate({ kind: 'calibration', reason: 'Abre la palma para guardar el centro' });
+        } else {
+          ui.setCandidate(observation);
         }
         if (preparation) {
           updatePreparation(hands, observation, aspectRatio, time);
@@ -172,7 +173,7 @@ ui.startButton.addEventListener('click', async () => {
     currentSession.tracker = tracker;
     ui.setTrackingStatus('Detección local activa');
     ui.setHands([]);
-    showSimulation('Calibra la postura neutra.');
+    showSimulation('Muestra una palma recta y pulsa Armar simulación.');
     ui.log('Detector de manos listo.');
   } catch (error) {
     if (!signal.aborted) {
@@ -198,27 +199,28 @@ function clearPreparation() {
   preparation = null;
 }
 
-function startPreparation(kind) {
+function startPreparation(kind, armAfter = false) {
   const isCalibration = kind === 'calibrate';
   preparation = {
     kind,
+    armAfter,
     since: null,
     samples: [],
     timeout: setTimeout(() => {
       preparation = null;
       if (isCalibration) ui.setCalibrationStatus(neutral ? 'Se conserva la calibración' : 'Postura sin calibrar');
-      showSimulation('Muestra las dos manos y vuelve a intentarlo.');
+      showSimulation('Centra una palma recta frente a la cámara y vuelve a intentarlo.');
     }, gestureTiming.preparationTimeoutMs),
   };
   showSimulation(isCalibration
-    ? 'Mantén ambas palmas rectas hasta que se guarde el centro.'
-    : 'Vuelve a la postura neutra con ambas manos.');
+    ? 'Mantén una palma recta hasta que se guarde el centro.'
+    : 'Vuelve al centro con la mano calibrada.');
 }
 
 function updatePreparation(hands, observation, aspectRatio, now) {
   const stage = preparation;
   if (stage.kind === 'calibrate') {
-    const sample = calibrateNeutral(hands, { aspectRatio });
+    const sample = calibrateNeutral(hands, { aspectRatio, mode });
     if (!sample || (stage.samples.length && !stableNeutral(stage.samples[0], sample))) {
       stage.since = null;
       stage.samples = [];
@@ -231,8 +233,9 @@ function updatePreparation(hands, observation, aspectRatio, now) {
     neutral = averageNeutral(stage.samples);
     clearPreparation();
     ui.setCalibrationStatus('Postura neutra calibrada');
-    showSimulation('Centro guardado. Pulsa Armar simulación.');
-    ui.log('Postura neutra calibrada con ambas manos.');
+    ui.log('Postura neutra calibrada.');
+    if (stage.armAfter) startPreparation('arm');
+    else showSimulation('Centro guardado. Pulsa Armar simulación.');
     return;
   }
 
@@ -261,8 +264,24 @@ ui.armButton.addEventListener('click', () => {
     showTemporalEvent(commands.stop('Desarmada manualmente'));
     return;
   }
-  if (preparation || !neutral || !session?.tracker) return;
-  startPreparation('arm');
+  if (preparation || !session?.tracker) return;
+  if (neutral) {
+    startPreparation('arm');
+  } else {
+    ui.setCalibrationStatus('Esperando postura estable…');
+    startPreparation('calibrate', true);
+  }
+});
+
+ui.controlModeSelect.addEventListener('change', () => {
+  const next = ui.controlModeSelect.value;
+  if (commands.armed || preparation) {
+    showTemporalEvent(commands.stop('Función de la mano cambiada') ?? { type: 'stop', reason: 'Función de la mano cambiada' });
+  }
+  if (mode === 'auto' || next === 'auto') neutral = null;
+  mode = next;
+  ui.setCalibrationStatus(neutral ? 'Postura neutra calibrada' : 'Postura sin calibrar');
+  showSimulation('Muestra una palma recta y pulsa Armar simulación.');
 });
 
 ui.sensitivitySelect.addEventListener('change', () => {

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0a0b19">
-  <meta name="description" content="Control de una excavadora virtual con gestos de ambas manos.">
+  <meta name="description" content="Control de una excavadora virtual con gestos con una mano.">
   <title>Visión IoT · Práctica 5.1</title>
   <link rel="icon" href="./assets/favicon.png" type="image/png">
   <link rel="stylesheet" href="./assets/css/bootstrap.min.css">
@@ -72,7 +72,7 @@
           <div id="camera-placeholder" class="camera-placeholder">
             <div class="camera-orbit" aria-hidden="true"><i data-lucide="video"></i></div>
             <p id="camera-placeholder-title">La cámara está cerrada</p>
-            <span id="camera-placeholder-help">Inicia la cámara y muestra ambas manos.</span>
+            <span id="camera-placeholder-help">Inicia la cámara y muestra una palma.</span>
           </div>
         </div>
         <div class="hand-grid">
@@ -92,17 +92,26 @@
         <section class="panel" aria-labelledby="operation-title">
           <div class="panel-heading">
             <span class="symbol pink"><i data-lucide="sliders-horizontal"></i></span>
-            <div><h2 id="operation-title">Control por gestos</h2><p id="simulation-status" role="status">Inicia la cámara y calibra la postura.</p></div>
+            <div><h2 id="operation-title">Control por gestos</h2><p id="simulation-status" role="status">Inicia la cámara y muestra una palma.</p></div>
           </div>
           <div class="panel-body">
             <div class="calibration-box">
               <div class="readout-title"><i data-lucide="crosshair"></i> Postura neutra</div>
-              <p id="calibration-help">Muestra ambas palmas abiertas, rectas y separadas frente a la cámara.</p>
+              <p id="calibration-help">Coloca una palma abierta y recta frente a la cámara. Al armar se guarda su centro.</p>
               <div class="control-row">
                 <span id="calibration-status" role="status">Postura sin calibrar</span>
                 <button class="outline" id="capture-neutral" type="button" aria-describedby="calibration-help" disabled>Calibrar postura</button>
               </div>
             </div>
+            <div class="sensitivity-control">
+              <label for="control-mode">Función de la mano</label>
+              <select id="control-mode" aria-describedby="control-mode-help">
+                <option value="auto" selected>Automática</option>
+                <option value="orugas">Orugas</option>
+                <option value="mecanismos">Torreta y pala</option>
+              </select>
+            </div>
+            <p id="control-mode-help" class="mode-help">Automática usa izquierda para orugas y derecha para mecanismos. Las otras opciones admiten cualquiera de tus manos.</p>
             <div class="sensitivity-control">
               <label for="sensitivity">Sensibilidad</label>
               <select id="sensitivity">
@@ -153,31 +162,31 @@
       <section class="panel bottom-panel" id="gestos" aria-labelledby="gestures-title">
         <div class="panel-heading">
           <span class="symbol purple"><i data-lucide="hand"></i></span>
-          <div><h2 id="gestures-title">Cómo colocar las manos</h2><p>Abre las palmas frente a la cámara. Mueve una mano y deja la otra en el centro.</p></div>
+          <div><h2 id="gestures-title">Cómo colocar las manos</h2><p>Muestra solo la mano con la que harás el movimiento.</p></div>
         </div>
         <div class="panel-body">
           <p class="guide-intro">Después de calibrar, haz un desplazamiento corto desde el centro y mantenlo unos <span id="hold-time">120 ms</span>. Las flechas siguen la vista en espejo. Vuelve al centro para repetir un movimiento.</p>
           <div class="gesture-grid">
             <article class="gesture-card">
-              <h3 class="text-pink"><i data-lucide="move"></i> Mano izquierda · Orugas</h3>
+              <h3 class="text-pink"><i data-lucide="move"></i> Orugas · Izquierda en Automática</h3>
               <ul class="motion-list">
-                <li><span class="direction">↑</span><div><strong>Avanzar</strong><span>Sube la palma izquierda.</span></div></li>
-                <li><span class="direction">↓</span><div><strong>Retroceder</strong><span>Baja la palma izquierda.</span></div></li>
-                <li><span class="direction">←</span><div><strong>Girar orugas a la izquierda</strong><span>Lleva o inclina la palma izquierda a tu izquierda.</span></div></li>
-                <li><span class="direction">→</span><div><strong>Girar orugas a la derecha</strong><span>Lleva o inclina la palma izquierda a tu derecha.</span></div></li>
+                <li><span class="direction">↑</span><div><strong>Avanzar</strong><span>Sube la palma.</span></div></li>
+                <li><span class="direction">↓</span><div><strong>Retroceder</strong><span>Baja la palma.</span></div></li>
+                <li><span class="direction">←</span><div><strong>Girar orugas a la izquierda</strong><span>Lleva o inclina la palma a tu izquierda.</span></div></li>
+                <li><span class="direction">→</span><div><strong>Girar orugas a la derecha</strong><span>Lleva o inclina la palma a tu derecha.</span></div></li>
               </ul>
             </article>
             <article class="gesture-card">
-              <h3 class="text-teal"><i data-lucide="rotate-cw"></i> Mano derecha · Torreta y pala</h3>
+              <h3 class="text-teal"><i data-lucide="rotate-cw"></i> Torreta y pala · Derecha en Automática</h3>
               <ul class="motion-list">
-                <li><span class="direction">←</span><div><strong>Girar torreta a la izquierda</strong><span>Lleva la palma derecha a tu izquierda.</span></div></li>
-                <li><span class="direction">→</span><div><strong>Girar torreta a la derecha</strong><span>Lleva la palma derecha a tu derecha.</span></div></li>
-                <li><span class="direction">↓</span><div><strong>Excavar</strong><span>Baja la palma derecha o junta el pulgar y el índice.</span></div></li>
-                <li><span class="direction">↑</span><div><strong>Descargar</strong><span>Sube la palma derecha o extiende solo el índice.</span></div></li>
+                <li><span class="direction">←</span><div><strong>Girar torreta a la izquierda</strong><span>Lleva la palma a tu izquierda.</span></div></li>
+                <li><span class="direction">→</span><div><strong>Girar torreta a la derecha</strong><span>Lleva la palma a tu derecha.</span></div></li>
+                <li><span class="direction">↓</span><div><strong>Excavar</strong><span>Baja la palma o junta el pulgar y el índice.</span></div></li>
+                <li><span class="direction">↑</span><div><strong>Descargar</strong><span>Sube la palma o extiende solo el índice.</span></div></li>
               </ul>
             </article>
           </div>
-          <div class="guide-stop"><i data-lucide="octagon"></i><span><strong>DETENER.</strong> Cierra los dos puños. Si pierdes una mano o combinas movimientos durante 200 ms, la simulación se desarma.</span></div>
+          <div class="guide-stop"><i data-lucide="octagon"></i><span><strong>DETENER.</strong> Cierra la mano que estás usando o pulsa DETENER. Si se pierde su seguimiento durante 200 ms, la simulación se desarma.</span></div>
         </div>
       </section>
     </div>

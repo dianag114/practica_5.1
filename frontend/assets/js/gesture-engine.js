@@ -95,38 +95,48 @@ function bySide(measured, side, settings) {
     handedness.side === side && handedness.score >= settings.minHandednessScore)?.geometry;
 }
 
+function controlHands(measured, settings, mode) {
+  if (measured.some(({ geometry }) => !geometry)) return null;
+  if (mode !== 'auto') return measured.length === 1 ? { single: measured[0].geometry } : null;
+
+  const left = bySide(measured, 'Left', settings);
+  const right = bySide(measured, 'Right', settings);
+  if (Number(Boolean(left)) + Number(Boolean(right)) !== measured.length) return null;
+  return Object.fromEntries([['left', left], ['right', right]].filter(([, hand]) => hand));
+}
+
 function neutralHand({ center, palmLength, inclination }) {
   return { ...center, palmLength, roll: inclination.roll };
 }
 
-export function calibrateNeutral(hands, { aspectRatio = 1, settings = gestureSettings } = {}) {
-  if (hands.length !== 2) return null;
-  const measured = measureHands(hands, { aspectRatio, settings });
-  const left = bySide(measured, 'Left', settings);
-  const right = bySide(measured, 'Right', settings);
-  if (!left?.open || !(right?.open || right?.fist)) return null;
-  return { left: neutralHand(left), right: neutralHand(right) };
+export function calibrateNeutral(hands, { aspectRatio = 1, settings = gestureSettings, mode = 'auto' } = {}) {
+  if (hands.length < 1 || hands.length > 2) return null;
+  const tracked = controlHands(measureHands(hands, { aspectRatio, settings }), settings, mode);
+  if (!tracked) return null;
+  const entries = Object.entries(tracked);
+  if (!entries.every(([side, hand]) => hand.open || (side === 'right' && hands.length === 2 && hand.fist))) return null;
+  return Object.fromEntries(entries.map(([side, hand]) => [side, neutralHand(hand)]));
 }
 
 export function stableNeutral(reference, sample) {
-  return ['left', 'right'].every((side) => {
+  const sides = Object.keys(reference);
+  return sides.length === Object.keys(sample).length && sides.every((side) => {
     const first = reference[side];
     const next = sample[side];
-    return Math.hypot(first.x - next.x, first.y - next.y) <= first.palmLength * 0.15 &&
+    return next && Math.hypot(first.x - next.x, first.y - next.y) <= first.palmLength * 0.15 &&
       Math.abs(relativeRoll(next.roll, first.roll)) <= 8;
   });
 }
 
 export function averageNeutral(samples) {
   const mean = (side, axis) => samples.reduce((sum, sample) => sum + sample[side][axis], 0) / samples.length;
-  const averageHand = (side) => ({
+  return Object.fromEntries(Object.keys(samples[0]).map((side) => [side, {
     x: mean(side, 'x'),
     y: mean(side, 'y'),
     palmLength: mean(side, 'palmLength'),
     roll: samples[0][side].roll + samples.reduce((sum, sample) =>
       sum + relativeRoll(sample[side].roll, samples[0][side].roll), 0) / samples.length,
-  });
-  return { left: averageHand('left'), right: averageHand('right') };
+  }]));
 }
 
 function relativeRoll(roll, neutralRoll) {
@@ -170,34 +180,45 @@ function actuate(hand, neutral, profile, settings, previous) {
 
 export function interpret(hands, {
   aspectRatio = 1, settings = gestureSettings, neutral = null, previous = null,
-  profile = sensitivity[defaultSensitivity],
+  active = null, mode = 'auto', profile = sensitivity[defaultSensitivity],
 } = {}) {
   const measured = measureHands(hands, { aspectRatio, settings });
   const result = (kind, reason, gesture = null) => ({ kind, reason, gesture, hands: measured });
 
-  if (measured.length === 2 && measured.every(({ geometry }) => geometry?.fist)) {
-    return result('stop', 'Ambos puños');
+  if (measured.length && measured.every(({ geometry }) => geometry?.fist)) {
+    return result('stop', measured.length === 1 ? 'Puño cerrado' : 'Ambos puños');
   }
-  if (measured.length < 2 || measured.some(({ geometry }) => !geometry)) {
-    return result('lost', measured.length ? 'Mantén visibles ambas manos' : 'Muestra las dos manos a la cámara');
+  if (!measured.length || measured.some(({ geometry }) => !geometry)) {
+    return result('lost', 'Muestra una mano a la cámara');
   }
 
-  const left = bySide(measured, 'Left', settings);
-  const right = bySide(measured, 'Right', settings);
-  if (measured.length !== 2 || !left || !right) {
-    return result('ambiguous', 'Separa las manos para que la cámara distinga cada lado');
+  const tracked = controlHands(measured, settings, mode);
+  if (!tracked) {
+    const hint = mode === 'auto'
+      ? 'Gira la palma hacia la cámara o elige una función para tu mano'
+      : 'Muestra una sola mano para la función seleccionada';
+    return result('ambiguous', hint);
   }
-  if (left.fist) return result('ambiguous', 'Mantén abierta la mano izquierda');
+  if (tracked.left?.fist) return result('ambiguous', 'Mantén abierta la mano izquierda');
 
-  if (!neutral) return result('calibration', 'Dos manos detectadas. Calibra la postura neutra');
-  const steeringGesture = steer(left, neutral.left, profile, previous);
-  const mechanicalGesture = actuate(right, neutral.right, profile, settings, previous);
-  if (steeringGesture === 'diagonal' || mechanicalGesture === 'diagonal') {
-    return result('ambiguous', 'Desplaza la mano en una sola dirección');
+  if (!neutral) return result('calibration', 'Mano detectada. Colócala recta para calibrar');
+  const usable = Object.entries(tracked).filter(([key]) => neutral[key]);
+  if (!usable.length) return result('lost', 'Vuelve a mostrar la mano calibrada');
+  if (active && mode === 'auto') {
+    const activeSide = Object.values(steering).includes(active) ? 'left' : 'right';
+    if (!tracked[activeSide]) return result('lost', 'Se perdió la mano que controlaba el movimiento');
   }
-  if (steeringGesture && mechanicalGesture) {
-    return result('ambiguous', 'Mueve una sola mano y deja la otra en el centro');
-  }
-  const gesture = steeringGesture ?? mechanicalGesture;
-  return gesture ? result('gesture', 'Gesto reconocido', gesture) : result('neutral', 'Postura neutra');
+
+  const candidates = usable.map(([side, hand]) => {
+    const drives = side === 'left' || (side === 'single' && mode === 'orugas');
+    return drives
+      ? steer(hand, neutral[side], profile, previous)
+      : actuate(hand, neutral[side], profile, settings, previous);
+  }).filter(Boolean);
+
+  if (candidates.includes('diagonal')) return result('ambiguous', 'Desplaza la mano en una sola dirección');
+  if (candidates.length > 1) return result('ambiguous', 'Mueve una sola mano');
+  return candidates.length
+    ? result('gesture', 'Gesto reconocido', candidates[0])
+    : result('neutral', 'Postura neutra');
 }
