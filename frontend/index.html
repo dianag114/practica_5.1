@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="es-MX">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0a0b19">
+  <meta name="description" content="Control de una excavadora virtual con gestos de ambas manos.">
+  <title>Visión IoT · Práctica 5.1</title>
+  <link rel="icon" href="./assets/favicon.png" type="image/png">
+  <link rel="stylesheet" href="./assets/css/bootstrap.min.css">
+  <link rel="stylesheet" href="./assets/css/styles.css">
+  <script src="./assets/js/lucide.min.js" defer></script>
+  <script type="module" src="./assets/js/app.js"></script>
+</head>
+<body>
+  <a class="skip" href="#principal">Ir al panel</a>
+  <header class="topbar">
+    <div class="shell header-inner">
+      <a class="brand" href="#principal"><span class="brand-icon"><i data-lucide="scan-line"></i></span><span>Visión<span class="brand-accent"> IoT</span></span></a>
+      <nav aria-label="Navegación principal">
+        <a href="#principal"><i data-lucide="layout-grid"></i> Panel</a>
+        <a href="#gestos"><i data-lucide="hand"></i> Gestos</a>
+        <a href="#consola"><i data-lucide="activity"></i> Actividad</a>
+      </nav>
+      <button id="stop" class="btn-stop" type="button" aria-keyshortcuts="Escape" title="Detener y cerrar la cámara"><i data-lucide="octagon"></i> DETENER <kbd aria-hidden="true">Esc</kbd></button>
+    </div>
+  </header>
+
+  <main class="shell" id="principal">
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="hero-content">
+        <p class="eyebrow"><span></span> PRÁCTICA 5.1 <span class="separator"></span> VISIÓN POR COMPUTADORA</p>
+        <h1 id="hero-title">Visión <em>IoT</em></h1>
+        <p class="hero-description">Controla la excavadora virtual con los gestos de tus manos.</p>
+        <div class="hero-tags">
+          <span class="tag lime"><span class="dot"></span><span id="mode-status" role="status">Simulación local · Desarmada</span></span>
+          <span class="tag purple"><i data-lucide="shield-check"></i> Hardware desconectado</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="services" aria-label="Estado de los servicios">
+      <article class="service">
+        <span class="symbol purple"><i data-lucide="video"></i></span>
+        <div><h2>Cámara</h2><p id="camera-status" class="text-purple" role="status">Cámara cerrada</p></div>
+      </article>
+      <article class="service">
+        <span class="symbol teal"><i data-lucide="server"></i></span>
+        <div><h2>API AWS</h2><p id="api-status" class="text-muted-custom">Contrato HTTPS pendiente</p></div>
+      </article>
+      <article class="service">
+        <span class="symbol lime"><i data-lucide="radio"></i></span>
+        <div><h2>WebSocket</h2><p id="ws-status" class="text-muted-custom" role="status">Contrato WSS pendiente</p></div>
+      </article>
+      <article class="service">
+        <span class="symbol pink"><i data-lucide="database"></i></span>
+        <div><h2>Base de datos RDS</h2><p id="rds-status" class="text-muted-custom">Sin verificar</p></div>
+      </article>
+    </section>
+
+    <div class="control-grid">
+      <section class="panel camera-panel" aria-labelledby="camera-title">
+        <div class="panel-heading">
+          <span class="symbol purple"><i data-lucide="scan-line"></i></span>
+          <div><h2 id="camera-title">Vista de cámara</h2><p id="tracking-status" role="status">Detección inactiva</p></div>
+          <span class="mini-tag"><i data-lucide="lock-keyhole"></i> Video local</span>
+        </div>
+        <div class="viewfinder">
+          <video id="camera-video" aria-label="Video local de la cámara" autoplay muted playsinline hidden></video>
+          <canvas id="camera-overlay" aria-hidden="true" hidden></canvas>
+          <div class="viewfinder-frame" aria-hidden="true"></div>
+          <div id="camera-placeholder" class="camera-placeholder">
+            <div class="camera-orbit" aria-hidden="true"><i data-lucide="video"></i></div>
+            <p id="camera-placeholder-title">La cámara está cerrada</p>
+            <span id="camera-placeholder-help">Inicia la cámara y muestra ambas manos.</span>
+          </div>
+        </div>
+        <div class="hand-grid">
+          <div class="hand"><span class="symbol pink hand-icon"><i data-lucide="hand"></i></span><div><h3>Mano izquierda</h3><p>Desplazamiento</p></div><strong id="left-hand">—</strong></div>
+          <div class="hand"><span class="symbol teal hand-icon"><i data-lucide="hand"></i></span><div><h3>Mano derecha</h3><p>Mecanismos</p></div><strong id="right-hand">—</strong></div>
+        </div>
+        <div class="camera-actions">
+          <button class="primary" id="start-camera" type="button"><i data-lucide="video"></i> Iniciar cámara</button>
+          <button class="outline" id="close-camera" type="button" disabled><i data-lucide="video-off"></i> Cerrar cámara</button>
+          <button class="outline" id="calibrate" type="button" aria-pressed="false" disabled><i data-lucide="scan"></i> Guía de encuadre</button>
+        </div>
+        <p class="camera-error" id="camera-error" role="alert" hidden></p>
+      </section>
+
+      <div class="side-stack">
+        <section class="panel" aria-labelledby="operation-title">
+          <div class="panel-heading">
+            <span class="symbol pink"><i data-lucide="sliders-horizontal"></i></span>
+            <div><h2 id="operation-title">Control por gestos</h2><p id="simulation-status" role="status">Inicia la cámara y calibra la postura.</p></div>
+          </div>
+          <div class="panel-body">
+            <div class="calibration-box">
+              <div class="readout-title"><i data-lucide="crosshair"></i> Postura neutra</div>
+              <p id="calibration-help">Palma izquierda recta y puño derecho dentro del encuadre.</p>
+              <div class="control-row">
+                <span id="calibration-status" role="status">Postura sin calibrar</span>
+                <button class="outline" id="capture-neutral" type="button" aria-describedby="calibration-help" disabled>Calibrar postura</button>
+              </div>
+            </div>
+            <div class="operation-actions">
+              <button class="arm-button" id="arm-simulation" type="button" aria-describedby="simulation-status" disabled>Armar simulación</button>
+              <button class="outline" id="connect-wss" type="button" disabled>Conectar WSS</button>
+            </div>
+            <div class="send-setting form-check form-switch">
+              <input class="form-check-input" type="checkbox" id="enable-sending" role="switch" aria-describedby="sending-help" disabled>
+              <label class="form-check-label" for="enable-sending">Habilitar envío a AWS</label>
+              <p id="sending-help">Requiere catálogo, HTTPS, WSS y autenticación verificados.</p>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel" aria-labelledby="activity-title">
+          <div class="panel-heading">
+            <span class="symbol teal"><i data-lucide="activity"></i></span>
+            <div><h2 id="activity-title">Lecturas del comando</h2><p>Gesto, respuesta y evento</p></div>
+          </div>
+          <dl class="readout-grid panel-body">
+            <div><dt><i data-lucide="hand"></i> Último gesto</dt><dd id="local-gesture">Sin gesto confirmado</dd></div>
+            <div><dt><i data-lucide="send"></i> Solicitud</dt><dd id="rest-request">Sin solicitud</dd></div>
+            <div><dt><i data-lucide="network"></i> Respuesta HTTP</dt><dd id="http-response">Sin respuesta</dd></div>
+            <div><dt><i data-lucide="radio-tower"></i> Evento WSS</dt><dd id="ws-event">Sin eventos</dd></div>
+          </dl>
+        </section>
+      </div>
+    </div>
+
+    <section class="panel bottom-panel" id="gestos" aria-labelledby="gestures-title">
+      <div class="panel-heading">
+        <span class="symbol purple"><i data-lucide="hand"></i></span>
+        <div><h2 id="gestures-title">Guía de gestos</h2><p>Sostén cada postura durante 250 ms.</p></div>
+      </div>
+      <div class="gesture-grid panel-body">
+        <article class="gesture-card">
+          <h3 class="text-pink"><i data-lucide="move"></i> Mano izquierda</h3>
+          <p>Inclina la palma a izquierda o derecha para girar, o hacia delante y atrás para desplazarte.</p>
+        </article>
+        <article class="gesture-card">
+          <h3 class="text-teal"><i data-lucide="fingerprint"></i> Mano derecha</h3>
+          <p>Con la izquierda neutra, usa pinza, índice extendido o palma abierta para activar un gesto de mecanismo.</p>
+        </article>
+        <article class="gesture-card">
+          <h3 class="text-lime"><i data-lucide="octagon"></i> Detención</h3>
+          <p>Cierra ambos puños o pulsa DETENER. Perder el seguimiento o mezclar gestos también desarma.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="panel bottom-panel" id="consola" aria-labelledby="console-title">
+      <div class="panel-heading">
+        <span class="symbol teal"><i data-lucide="terminal"></i></span>
+        <div><h2 id="console-title">Consola de actividad</h2><p>Registro de la sesión</p></div>
+        <button class="outline clear-log" id="clear-console" type="button"><i data-lucide="trash-2"></i> Limpiar</button>
+      </div>
+      <div class="panel-body"><div id="console" class="console-log" role="log" aria-labelledby="console-title" tabindex="0"></div></div>
+    </section>
+
+    <footer><span>Visión IoT · Práctica 5.1</span><span>Proyecto académico · MediaPipe Tasks Vision y Bootstrap 5</span></footer>
+  </main>
+</body>
+</html>

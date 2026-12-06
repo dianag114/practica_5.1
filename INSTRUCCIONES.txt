@@ -1,0 +1,13 @@
+PRÁCTICA 5.1 · SIMULACIÓN LOCAL DE GESTOS
+
+Abre frontend/index.html con Live Server o inicia el servidor desde la raíz:
+
+    python3 -m http.server 5500 --bind 127.0.0.1 --directory frontend
+
+En Windows puedes usar py en lugar de python3. Abre http://127.0.0.1:5500
+e inicia la cámara. Calibra con la palma izquierda recta y el puño derecho.
+Pulsa Armar simulación y adopta de nuevo esa postura. El panel y la consola
+muestran los gestos confirmados.
+
+Ambos puños, DETENER o Escape desarman de inmediato. El modo AWS requiere
+los contratos verificados. Consulta README.md para gestos, pruebas y Vercel.
