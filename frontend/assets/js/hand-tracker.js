@@ -14,6 +14,9 @@ async function initializeLandmarker(signal) {
     baseOptions: { modelAssetPath: handLandmarkerAssets.modelUrl, delegate: 'CPU' },
     runningMode: 'VIDEO',
     numHands: 2,
+    minHandDetectionConfidence: handLandmarkerAssets.minHandDetectionConfidence,
+    minHandPresenceConfidence: handLandmarkerAssets.minHandPresenceConfidence,
+    minTrackingConfidence: handLandmarkerAssets.minTrackingConfidence,
   });
 
   if (signal.aborted) {

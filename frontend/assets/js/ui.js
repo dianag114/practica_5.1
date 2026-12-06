@@ -1,3 +1,5 @@
+import { gestureNames } from './config.js';
+
 export function createUI(root = document) {
   const get = (id) => root.getElementById(id);
   const log = get('console');
@@ -5,6 +7,7 @@ export function createUI(root = document) {
   const cameraStatus = get('camera-status');
   const trackingStatus = get('tracking-status');
   const cameraError = get('camera-error');
+  const candidate = get('gesture-candidate');
   const handLabels = { Left: get('left-hand'), Right: get('right-hand') };
   const video = get('camera-video');
   const overlay = get('camera-overlay');
@@ -35,6 +38,22 @@ export function createUI(root = document) {
     armButton,
     wsButton,
     stopButton: get('stop'),
+    sensitivitySelect: get('sensitivity'),
+    simulatorCanvas: get('simulator-canvas'),
+    resetSimulatorButton: get('reset-simulator'),
+
+    setHoldTime(milliseconds) {
+      get('hold-time').textContent = milliseconds + ' ms';
+    },
+
+    setCandidate(observation) {
+      const message = observation?.gesture
+        ? 'Detectado · ' + gestureNames[observation.gesture]
+        : observation?.kind === 'stop' ? 'DETENER · Ambos puños' : observation?.reason ?? 'La detección aparecerá aquí.';
+      if (candidate.textContent !== message) candidate.textContent = message;
+      const state = observation?.kind ?? 'inactive';
+      if (candidate.dataset.state !== state) candidate.dataset.state = state;
+    },
 
     setCameraState(state) {
       const active = state === 'active';

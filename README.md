@@ -16,8 +16,8 @@ Abre [localhost:5500](http://127.0.0.1:5500/). En Windows puedes usar `py` en lu
 
 1. Pulsa **Iniciar cámara** y concede permiso. El detector carga el WASM y el modelo desde el propio sitio.
 2. Muestra ambas manos. La mano izquierda se dibuja en fiusha y la derecha en turquesa. Usa **Guía de encuadre** si necesitas colocar las manos.
-3. Pulsa **Calibrar postura** y mantén durante la cuenta atrás la palma izquierda recta y el puño derecho dentro del encuadre.
-4. Pulsa **Armar simulación**, mantén la postura neutra hasta su confirmación y haz un gesto estable. Revisa **Lecturas del comando** y la consola.
+3. Pulsa **Calibrar postura** y muestra las dos palmas abiertas, rectas y separadas. El panel guarda el centro cuando ambas se mantienen estables.
+4. Pulsa **Armar simulación**, vuelve al centro y espera **Postura neutra confirmada**. Desplaza una mano, mantén la otra en el centro y revisa el gesto detectado junto a la cámara. La excavadora virtual reproduce el comando confirmado.
 5. Puedes detener con ambos puños, el botón **DETENER** o **Esc**. El botón y **Esc** cierran la cámara. Una pérdida de seguimiento o un gesto ambiguo de 200 ms desarma la simulación. Tras detener, vuelve a la postura neutra y arma explícitamente.
 
 ## Carpetas y flujo
@@ -44,9 +44,10 @@ practica-5-1-cv-iot/
 | Módulo en `frontend/assets/js/` | Responsabilidad |
 | --- | --- |
 | `camera.js` | Solicita cámara sin audio, sincroniza video y Canvas y libera los tracks. |
-| `hand-tracker.js` | Carga Hand Landmarker en modo VIDEO con dos manos. Procesa solo fotogramas nuevos y limita la inferencia a 24 FPS. |
+| `hand-tracker.js` | Carga Hand Landmarker en modo VIDEO con dos manos. Procesa solo fotogramas nuevos y limita la inferencia a 30 FPS. |
 | `gesture-engine.js` | Calcula geometría, calibración y gesto candidato, sin DOM ni llamadas de red. |
 | `command-controller.js` | Filtra por tiempo, confirma una transición estable, limita duplicados y desarma ante STOP. |
+| `simulator.js` | Representa por separado el movimiento de las orugas, la torreta y la pala en Canvas. |
 | `api-client.js` | Valida un contrato de escritura HTTPS, autentica, aplica tiempo de espera y distingue solicitudes de respuestas. |
 | `ws-client.js` | Gestiona la conexión WSS, los eventos y la reconexión limitada. |
 | `config.js` | Fija recursos del modelo, umbrales y puntos de configuración de contratos. |
@@ -56,19 +57,29 @@ MediaPipe interpreta los píxeles originales. El video y el Canvas reflejan la m
 
 ## Gestos y umbrales
 
-| Mano | Postura | Resultado en simulación |
+| Mano | Movimiento visto en el espejo | Resultado |
 | --- | --- | --- |
-| Izquierda | Palma inclinada a izquierda o derecha, puño derecho | IZQUIERDA / DERECHA según la vista en espejo |
-| Izquierda | Palma inclinada en profundidad, puño derecho | ADELANTE / ATRÁS |
-| Derecha | Pinza pulgar–índice y palma izquierda neutra | PINZA |
-| Derecha | Índice extendido y palma izquierda neutra | ÍNDICE |
-| Derecha | Palma abierta y palma izquierda neutra | PALMA |
-| Ambas | Dos puños | DETENER inmediato |
-| Ambas | Inclinación izquierda y mecanismo derecho, o diagonal sin eje claro | Ambigüedad |
+| Izquierda | Sube la palma | Avanzar |
+| Izquierda | Baja la palma | Retroceder |
+| Izquierda | Lleva o inclina la palma a tu izquierda | Girar orugas a la izquierda |
+| Izquierda | Lleva o inclina la palma a tu derecha | Girar orugas a la derecha |
+| Derecha | Lleva la palma a tu izquierda | Girar torreta a la izquierda |
+| Derecha | Lleva la palma a tu derecha | Girar torreta a la derecha |
+| Derecha | Baja la palma o haz una pinza con pulgar e índice | Excavar |
+| Derecha | Sube la palma o extiende solo el índice | Descargar |
+| Ambas | Cierra ambos puños | DETENER inmediato |
 
-Los 21 landmarks por mano incluyen la muñeca (0), el pulgar (1–4), el índice (5–8), el medio (9–12), el anular (13–16) y el meñique (17–20). Para la inclinación se compara el vector 0→9 con la postura calibrada. Los dedos se clasifican con dos ángulos articulares y alcance relativo. La pinza usa el cociente entre la distancia 4–8 y la longitud de palma 0–9.
+Mueve una mano a la vez y deja la otra en la postura neutra. Para repetir una acción, vuelve al centro antes de hacer el mismo gesto. El rótulo «Uninstall» del mando de referencia se interpretó como descarga de la pala en el simulador.
 
-La zona muerta y la histéresis usan 22° de entrada y 13° de salida. La pinza entra a 0.25 y se mantiene hasta 0.35. El controlador exige 250 ms de estabilidad y aplica 200 ms para pérdida, ambigüedad o video congelado. Los símbolos de esta tabla son del simulador. Los códigos de AWS deben venir del catálogo real.
+Los 21 landmarks por mano incluyen la muñeca (0), el pulgar (1–4), el índice (5–8), el medio (9–12), el anular (13–16) y el meñique (17–20). El centro de la palma se calcula entre 0 y 9 y se promedia durante la calibración. Los desplazamientos se comparan con ese centro y se normalizan por el tamaño de la palma. El vector 0→9 mide la inclinación lateral izquierda. Los ángulos de los dedos permiten identificar los puños y el índice. La pinza usa la distancia 4–8 dividida entre la longitud 0–9.
+
+| Sensibilidad | Desplazamiento mínimo | Tiempo de confirmación |
+| --- | --- | --- |
+| Muy alta (predeterminada) | 18 % del tamaño de la palma | 120 ms |
+| Alta | 26 % | 165 ms |
+| Estándar | 36 % | 250 ms |
+
+La histéresis usa un umbral más bajo al regresar al centro. Dos gestos simultáneos, diagonales ambiguas o la pérdida de seguimiento durante 200 ms desarman el control. Los ocho movimientos son acciones del simulador; su asociación con códigos de AWS requiere el catálogo real.
 
 ## Verificación
 
@@ -76,9 +87,9 @@ La zona muerta y la histéresis usan 22° de entrada y 13° de salida. La pinza 
 npm test
 ```
 
-Con Node.js 20 o posterior, la suite verifica las siete acciones locales, la prioridad de STOP, el control de ráfagas, pérdidas y ambigüedad, y los clientes REST y WSS con dobles de laboratorio. También verifica el ajuste del Canvas y la liberación de la cámara.
+Con Node.js 20 o posterior, la suite verifica las ocho acciones locales, la prioridad de STOP, el control de ráfagas, pérdidas y ambigüedad, y los clientes REST y WSS con dobles de laboratorio. También verifica el ajuste del Canvas y la liberación de la cámara.
 
-La prueba funcional usa Chromium con fotogramas de muestra de MediaPipe como cámara de prueba y ejecuta el modelo real del sitio. Verifica ambas manos y los 21 puntos, el espejo, la calibración, el gesto de índice, STOP por dos puños, Escape, los permisos denegados y varios anchos de ventana. Las pruebas con cámara física, las variaciones de iluminación y la latencia real de AWS quedan pendientes.
+La prueba funcional usa Chromium con fotogramas de muestra de MediaPipe como cámara de prueba y ejecuta el modelo real del sitio. Verifica ambas manos y los 21 puntos, el espejo, la calibración, los ocho movimientos con desplazamientos cortos, el movimiento visible en el simulador, la pérdida de manos, los conflictos, STOP por dos puños, Escape, los permisos denegados y varios anchos de ventana. Las pruebas con cámara física, las variaciones de iluminación y la latencia real de AWS quedan pendientes.
 
 ## AWS y conexión posterior a CONTROL
 

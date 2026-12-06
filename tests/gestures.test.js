@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { gestureSettings } from '../frontend/assets/js/config.js';
+import { defaultSensitivity, gestureSettings, sensitivity } from '../frontend/assets/js/config.js';
 import { createCommandController } from '../frontend/assets/js/command-controller.js';
-import { calibrateNeutral, interpret, measureHand } from '../frontend/assets/js/gesture-engine.js';
+import { averageNeutral, calibrateNeutral, interpret, measureHand, stableNeutral } from '../frontend/assets/js/gesture-engine.js';
+import { movementTarget } from '../frontend/assets/js/simulator.js';
 
 function hand(side, {
-  pose = 'open', roll = 0, pitch = 0, pinchRatio, scale = 1, aspectRatio = 1, sideScore = 0.99,
+  pose = 'open', roll = 0, pitch = 0, pinchRatio, scale = 1, aspectRatio = 1, sideScore = 0.99, shiftX = 0, shiftY = 0,
 } = {}) {
   const points = [[0, 0, 0], [-0.04, -0.03, 0], [-0.065, -0.05, 0], [-0.09, -0.065, 0], [-0.115, -0.08, 0]];
   const bases = [[-0.045, -0.10], [0, -0.12], [0.038, -0.113], [0.07, -0.097]];
@@ -30,20 +31,22 @@ function hand(side, {
     landmarks: points.map(([x, y, z]) => {
       const pitchedY = y * Math.cos(pitchRadians) + z * Math.sin(pitchRadians);
       return {
-        x: 0.5 + scale * (x * Math.cos(rollRadians) - pitchedY * Math.sin(rollRadians)),
-        y: 0.6 + scale * aspectRatio * (x * Math.sin(rollRadians) + pitchedY * Math.cos(rollRadians)),
+        x: 0.5 + shiftX + scale * (x * Math.cos(rollRadians) - pitchedY * Math.sin(rollRadians)),
+        y: 0.6 + shiftY + scale * aspectRatio * (x * Math.sin(rollRadians) + pitchedY * Math.cos(rollRadians)),
         z: scale * (-y * Math.sin(pitchRadians) + z * Math.cos(pitchRadians)),
       };
     }),
   };
 }
 
-const neutralHands = [hand('Left'), hand('Right', { pose: 'fist' })];
-const gestureHands = [hand('Left', { roll: 30 }), neutralHands[1]];
-const neutralObservation = interpret(neutralHands);
-const gestureObservation = interpret(gestureHands);
-const lossObservation = interpret([]);
-const conflictObservation = interpret([gestureHands[0], hand('Right')]);
+const neutralHands = [hand('Left'), hand('Right')];
+const neutral = calibrateNeutral(neutralHands);
+const gestureHands = [hand('Left', { shiftX: 0.04 }), neutralHands[1]];
+const observe = (hands, options = {}) => interpret(hands, { neutral, ...options });
+const neutralObservation = observe(neutralHands);
+const gestureObservation = observe(gestureHands);
+const lossObservation = observe([]);
+const conflictObservation = observe([gestureHands[0], hand('Right', { shiftX: -0.04 })]);
 
 function confirmNeutral(controller) {
   controller.arm(0);
@@ -76,52 +79,59 @@ test('mide 21 puntos, ángulos, alcance y pinza normalizada a cualquier escala',
 });
 
 test('la lateralidad del modelo y la confianza geométrica se mantienen separadas', () => {
-  const result = interpret([hand('Left', { sideScore: 0.4 }), neutralHands[1]]);
+  const result = observe([hand('Left', { sideScore: 0.4 }), neutralHands[1]]);
   assert.equal(result.kind, 'ambiguous');
   assert.deepEqual(result.hands[0].handedness, { side: 'Left', score: 0.4 });
   assert.equal(result.hands[0].geometry.heuristicConfidence, 1);
-  assert.equal(interpret([hand('Right'), neutralHands[1]]).kind, 'ambiguous');
+  assert.equal(observe([hand('Right'), neutralHands[1]]).kind, 'ambiguous');
   assert.equal(interpret([neutralHands[0]]).kind, 'lost');
 });
 
-test('calibra una postura neutra válida y compara la inclinación relativa', () => {
+test('calibra ambas palmas y tolera el puño derecho de la postura anterior', () => {
   const tilted = [hand('Left', { roll: 28 }), neutralHands[1]];
-  const neutral = calibrateNeutral(tilted);
-  assert.ok(Math.abs(neutral.roll - 28) < 1e-8);
-  assert.equal(interpret(tilted, { neutral }).kind, 'neutral');
-  assert.equal(interpret([hand('Left', { roll: 52 }), neutralHands[1]], { neutral }).gesture, 'IZQUIERDA');
-  assert.equal(calibrateNeutral([hand('Left'), hand('Right')]), null);
+  const calibration = calibrateNeutral(tilted);
+  assert.ok(Math.abs(calibration.left.roll - 28) < 1e-8);
+  assert.equal(observe(tilted, { neutral: calibration }).kind, 'neutral');
+  assert.equal(observe([hand('Left', { roll: 52 }), neutralHands[1]], { neutral: calibration }).gesture, 'ORUGAS_IZQUIERDA');
+  assert.ok(calibrateNeutral([hand('Left'), hand('Right', { pose: 'fist' })]));
+  assert.equal(calibrateNeutral([hand('Left')]), null);
+  assert.equal(interpret(neutralHands).kind, 'calibration');
 });
 
-test('direcciones, zona muerta, histéresis direccional y umbrales ajustables', () => {
-  for (const [direction, tilt] of [
-    ['IZQUIERDA', { roll: 30 }], ['DERECHA', { roll: -30 }],
-    ['ADELANTE', { pitch: -30 }], ['ATRÁS', { pitch: 30 }],
-  ]) {
-    assert.equal(interpret([hand('Left', tilt), neutralHands[1]]).gesture, direction);
-  }
-  const near = [hand('Left', { roll: 16 }), neutralHands[1]];
-  assert.equal(interpret(near).kind, 'neutral');
-  assert.equal(interpret(near, { previous: 'IZQUIERDA' }).gesture, 'IZQUIERDA');
-  assert.equal(interpret(near, { previous: 'DERECHA' }).kind, 'neutral');
-  assert.equal(interpret(near, { settings: { ...gestureSettings, tiltEnterDegrees: 15 } }).gesture, 'IZQUIERDA');
-  assert.equal(interpret([hand('Left', { roll: 10 }), neutralHands[1]], { previous: 'IZQUIERDA' }).kind, 'neutral');
-  assert.equal(interpret([hand('Left', { roll: 30, pitch: 30 }), neutralHands[1]]).kind, 'ambiguous');
+test('la calibración promedia cuadros estables y reinicia ante desplazamientos', () => {
+  const near = calibrateNeutral([hand('Left', { shiftX: 0.008 }), neutralHands[1]]);
+  const far = calibrateNeutral(gestureHands);
+  assert.equal(stableNeutral(neutral, near), true);
+  assert.equal(stableNeutral(neutral, far), false);
+  const average = averageNeutral([neutral, near]);
+  assert.ok(Math.abs(average.left.x - neutral.left.x - 0.004) < 1e-8);
 });
 
-test('distingue pinza, índice y palma, y arbitra conflictos', () => {
+test('Muy alta reconoce desplazamientos pequeños y aplica zona muerta e histéresis', () => {
+  const small = [hand('Left', { shiftX: 0.025 }), neutralHands[1]];
+  assert.equal(observe(small).gesture, 'ORUGAS_IZQUIERDA');
+  assert.equal(observe(small, { profile: sensitivity.normal }).kind, 'neutral');
+  const near = [hand('Left', { shiftX: 0.014 }), neutralHands[1]];
+  assert.equal(observe(near).kind, 'neutral');
+  assert.equal(observe(near, { previous: 'ORUGAS_IZQUIERDA' }).gesture, 'ORUGAS_IZQUIERDA');
+  assert.equal(observe(near, { previous: 'ORUGAS_DERECHA' }).kind, 'neutral');
+  assert.equal(observe([hand('Left', { shiftX: 0.03, shiftY: 0.03 }), neutralHands[1]]).kind, 'ambiguous');
+  assert.equal(observe([hand('Left', { sideScore: 0.51 }), hand('Right', { sideScore: 0.52 })]).kind, 'neutral');
+});
+
+test('pinza, índice y conflictos respetan la separación entre manos', () => {
   const pinch = (pinchRatio) => [neutralHands[0], hand('Right', { pinchRatio })];
-  assert.equal(interpret(pinch(0.20)).gesture, 'PINZA');
-  assert.equal(interpret(pinch(0.30)).gesture, 'PALMA');
-  assert.equal(interpret(pinch(0.30), { previous: 'PINZA' }).gesture, 'PINZA');
-  assert.equal(interpret(pinch(0.40), { previous: 'PINZA' }).gesture, 'PALMA');
-  assert.equal(interpret([neutralHands[0], hand('Right', { pose: 'index' })]).gesture, 'ÍNDICE');
-  assert.equal(interpret(neutralHands).kind, 'neutral');
+  assert.equal(observe(pinch(0.24)).gesture, 'EXCAVAR');
+  assert.equal(observe(pinch(0.40)).kind, 'neutral');
+  assert.equal(observe(pinch(0.40), { previous: 'EXCAVAR' }).gesture, 'EXCAVAR');
+  assert.equal(observe(pinch(0.50), { previous: 'EXCAVAR' }).kind, 'neutral');
+  assert.equal(observe([neutralHands[0], hand('Right', { pose: 'index' })]).gesture, 'DESCARGAR');
+  assert.equal(observe(neutralHands).kind, 'neutral');
   assert.equal(conflictObservation.kind, 'ambiguous');
 });
 
 test('inicia desarmado, confirma a 250 ms y no emite por fotograma', () => {
-  const controller = createCommandController();
+  const controller = createCommandController({ confirmMs: 250 });
   assert.equal(controller.armed, false);
   assert.equal(controller.sendingEnabled, false);
   assert.equal(controller.update(gestureObservation, 0), null);
@@ -129,18 +139,18 @@ test('inicia desarmado, confirma a 250 ms y no emite por fotograma', () => {
   assert.equal(controller.update(gestureObservation, 260), null);
   assert.equal(controller.update(gestureObservation, 385), null);
   assert.equal(controller.update(gestureObservation, 509), null);
-  assert.deepEqual(controller.update(gestureObservation, 510), { type: 'gesture', gesture: 'IZQUIERDA' });
+  assert.deepEqual(controller.update(gestureObservation, 510), { type: 'gesture', gesture: 'ORUGAS_IZQUIERDA' });
   assert.equal(controller.update(gestureObservation, 565), null);
   controller.update(neutralObservation, 570);
   controller.update(neutralObservation, 695);
   assert.deepEqual(controller.update(neutralObservation, 820), { type: 'neutral' });
   controller.update(gestureObservation, 825);
   controller.update(gestureObservation, 950);
-  assert.deepEqual(controller.update(gestureObservation, 1075), { type: 'gesture', gesture: 'IZQUIERDA' });
+  assert.deepEqual(controller.update(gestureObservation, 1075), { type: 'gesture', gesture: 'ORUGAS_IZQUIERDA' });
 });
 
 test('pérdida y ambigüedad comparten 200 ms y no permiten reanudación automática', () => {
-  const controller = createCommandController();
+  const controller = createCommandController({ confirmMs: 250 });
   confirmNeutral(controller);
   controller.update(lossObservation, 300);
   controller.update(conflictObservation, 410);
@@ -158,7 +168,7 @@ test('pérdida y ambigüedad comparten 200 ms y no permiten reanudación automá
 });
 
 test('un problema breve reinicia la confirmación y el reloj detecta video congelado', () => {
-  const controller = createCommandController();
+  const controller = createCommandController({ confirmMs: 250 });
   confirmNeutral(controller);
   controller.update(gestureObservation, 260);
   controller.update(lossObservation, 380);
@@ -169,9 +179,9 @@ test('un problema breve reinicia la confirmación y el reloj detecta video conge
 });
 
 test('ambos puños y STOP manual interrumpen de inmediato aunque la lateralidad sea ambigua', () => {
-  const fists = interpret([hand('Right', { pose: 'fist', sideScore: 0.2 }), neutralHands[1]]);
+  const fists = observe([hand('Right', { pose: 'fist', sideScore: 0.2 }), hand('Left', { pose: 'fist' })]);
   assert.equal(fists.kind, 'stop');
-  const controller = createCommandController();
+  const controller = createCommandController({ confirmMs: 250 });
   confirmNeutral(controller);
   controller.update(gestureObservation, 260);
   assert.deepEqual(controller.update(fists, 261), { type: 'stop', reason: 'Ambos puños' });
@@ -181,26 +191,42 @@ test('ambos puños y STOP manual interrumpen de inmediato aunque la lateralidad 
   assert.equal(controller.armed, false);
 });
 
-test('cada gesto de la tabla llega una vez al controlador a partir de landmarks', async (context) => {
+test('los ocho movimientos llegan al controlador con el perfil Muy alta', async (context) => {
+  const { confirmMs } = sensitivity[defaultSensitivity];
   for (const [name, hands] of [
-    ['IZQUIERDA', [hand('Left', { roll: 30 }), neutralHands[1]]],
-    ['DERECHA', [hand('Left', { roll: -30 }), neutralHands[1]]],
-    ['ADELANTE', [hand('Left', { pitch: -30 }), neutralHands[1]]],
-    ['ATRÁS', [hand('Left', { pitch: 30 }), neutralHands[1]]],
-    ['PINZA', [neutralHands[0], hand('Right', { pinchRatio: 0.2 })]],
-    ['ÍNDICE', [neutralHands[0], hand('Right', { pose: 'index' })]],
-    ['PALMA', [neutralHands[0], hand('Right')]],
+    ['ORUGAS_IZQUIERDA', [hand('Left', { shiftX: 0.03 }), neutralHands[1]]],
+    ['ORUGAS_DERECHA', [hand('Left', { shiftX: -0.03 }), neutralHands[1]]],
+    ['ADELANTE', [hand('Left', { shiftY: -0.03 }), neutralHands[1]]],
+    ['ATRÁS', [hand('Left', { shiftY: 0.03 }), neutralHands[1]]],
+    ['TORRETA_IZQUIERDA', [neutralHands[0], hand('Right', { shiftX: 0.03 })]],
+    ['TORRETA_DERECHA', [neutralHands[0], hand('Right', { shiftX: -0.03 })]],
+    ['EXCAVAR', [neutralHands[0], hand('Right', { shiftY: 0.03 })]],
+    ['DESCARGAR', [neutralHands[0], hand('Right', { shiftY: -0.03 })]],
   ]) {
     await context.test(name, () => {
-      const controller = createCommandController();
-      confirmNeutral(controller);
-      const feed = (time) => controller.update(interpret(hands, { previous: controller.previous }), time);
-      assert.equal(feed(300), null);
-      assert.equal(feed(425), null);
-      assert.equal(feed(549), null);
-      assert.deepEqual(feed(550), { type: 'gesture', gesture: name });
-      assert.equal(feed(620), null);
+      const controller = createCommandController({ confirmMs });
+      controller.arm(0);
+      controller.update(neutralObservation, 0);
+      assert.deepEqual(controller.update(neutralObservation, confirmMs), { type: 'neutral' });
+      const feed = (time) => controller.update(observe(hands, { previous: controller.previous }), time);
+      assert.equal(feed(confirmMs + 5), null);
+      assert.equal(feed(confirmMs * 2 + 4), null);
+      assert.deepEqual(feed(confirmMs * 2 + 5), { type: 'gesture', gesture: name });
+      assert.equal(feed(confirmMs * 2 + 80), null);
       assert.equal(controller.sendingEnabled, false);
     });
   }
+});
+
+test('el simulador separa la rotación de orugas de la torreta y traduce avance y reversa', () => {
+  const pose = { x: 260, y: 120, heading: 0, turret: 0, reach: 0, bucket: 0 };
+  assert.deepEqual(movementTarget(pose, 'ADELANTE'), { ...pose, y: 89 });
+  assert.deepEqual(movementTarget(pose, 'ATRÁS'), { ...pose, y: 151 });
+  const steering = movementTarget(pose, 'ORUGAS_DERECHA');
+  assert.ok(steering.heading > 0);
+  assert.equal(steering.turret, 0);
+  const turret = movementTarget(pose, 'TORRETA_IZQUIERDA');
+  assert.ok(turret.turret < 0);
+  assert.equal(turret.heading, 0);
+  assert.equal(movementTarget(pose, 'INVENTADO'), null);
 });
