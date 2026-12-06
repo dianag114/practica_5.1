@@ -2,6 +2,8 @@
 
 Estación web independiente para interpretar gestos de ambas manos y controlar la excavadora virtual. Usa la paleta azul marino, morado, fiusha, verde neón y turquesa de la práctica 5.3. El panel inicia en simulación local y desarmado. La integración con CONTROL se hará en una etapa posterior con el vehículo físico desconectado.
 
+[Aplicación HTTPS en Vercel](https://practica-5-1-vision-iot.vercel.app/) · [Repositorio GitHub](https://github.com/dianag114/practica_5.1)
+
 ## Probar el panel
 
 Sirve la carpeta `frontend/` desde la raíz del repositorio.
