@@ -97,7 +97,7 @@
           <div class="panel-body">
             <div class="calibration-box">
               <div class="readout-title"><i data-lucide="crosshair"></i> Postura neutra</div>
-              <p id="calibration-help">Coloca una palma abierta y recta frente a la cámara. Al armar se guarda su centro.</p>
+              <p id="calibration-help">Coloca una palma abierta y recta frente a la cámara. Al armar se guarda su ángulo de reposo.</p>
               <div class="control-row">
                 <span id="calibration-status" role="status">Postura sin calibrar</span>
                 <button class="outline" id="capture-neutral" type="button" aria-describedby="calibration-help" disabled>Calibrar postura</button>
@@ -165,28 +165,28 @@
           <div><h2 id="gestures-title">Cómo colocar las manos</h2><p>Muestra solo la mano con la que harás el movimiento.</p></div>
         </div>
         <div class="panel-body">
-          <p class="guide-intro">Después de calibrar, haz un desplazamiento corto desde el centro y mantenlo unos <span id="hold-time">120 ms</span>. Las flechas siguen la vista en espejo. Vuelve al centro para repetir un movimiento.</p>
+          <p class="guide-intro">Después de calibrar, mantén la postura unos <span id="hold-time">120 ms</span>. Sigue las flechas en la vista en espejo. Para repetir el gesto, vuelve a poner la palma abierta y recta.</p>
           <div class="gesture-grid">
             <article class="gesture-card">
               <h3 class="text-pink"><i data-lucide="move"></i> Orugas · Izquierda en Automática</h3>
               <ul class="motion-list">
-                <li><span class="direction">↑</span><div><strong>Avanzar</strong><span>Sube la palma.</span></div></li>
-                <li><span class="direction">↓</span><div><strong>Retroceder</strong><span>Baja la palma.</span></div></li>
-                <li><span class="direction">←</span><div><strong>Girar orugas a la izquierda</strong><span>Lleva o inclina la palma a tu izquierda.</span></div></li>
-                <li><span class="direction">→</span><div><strong>Girar orugas a la derecha</strong><span>Lleva o inclina la palma a tu derecha.</span></div></li>
+                <li><span class="direction">↑</span><div><strong>Avanzar</strong><span>Extiende solo el índice hacia arriba.</span></div></li>
+                <li><span class="direction">↓</span><div><strong>Retroceder</strong><span>Extiende solo el índice hacia abajo.</span></div></li>
+                <li><span class="direction">←</span><div><strong>Girar orugas a la izquierda</strong><span>Abre la palma e inclínala hacia la izquierda.</span></div></li>
+                <li><span class="direction">→</span><div><strong>Girar orugas a la derecha</strong><span>Abre la palma e inclínala hacia la derecha.</span></div></li>
               </ul>
             </article>
             <article class="gesture-card">
               <h3 class="text-teal"><i data-lucide="rotate-cw"></i> Torreta y pala · Derecha en Automática</h3>
               <ul class="motion-list">
-                <li><span class="direction">←</span><div><strong>Girar torreta a la izquierda</strong><span>Lleva la palma a tu izquierda.</span></div></li>
-                <li><span class="direction">→</span><div><strong>Girar torreta a la derecha</strong><span>Lleva la palma a tu derecha.</span></div></li>
-                <li><span class="direction">↓</span><div><strong>Excavar</strong><span>Baja la palma o junta el pulgar y el índice.</span></div></li>
-                <li><span class="direction">↑</span><div><strong>Descargar</strong><span>Sube la palma o extiende solo el índice.</span></div></li>
+                <li><span class="direction">←</span><div><strong>Girar torreta a la izquierda</strong><span>Abre la palma e inclínala hacia la izquierda.</span></div></li>
+                <li><span class="direction">→</span><div><strong>Girar torreta a la derecha</strong><span>Abre la palma e inclínala hacia la derecha.</span></div></li>
+                <li><span class="direction" aria-hidden="true">●</span><div><strong>Excavar</strong><span>Junta las puntas del pulgar y el índice como una pinza.</span></div></li>
+                <li><span class="direction">↑</span><div><strong>Descargar</strong><span>Extiende solo el índice hacia arriba.</span></div></li>
               </ul>
             </article>
           </div>
-          <div class="guide-stop"><i data-lucide="octagon"></i><span><strong>DETENER.</strong> Cierra la mano que estás usando o pulsa DETENER. Si se pierde su seguimiento durante 200 ms, la simulación se desarma.</span></div>
+          <div class="guide-stop"><i data-lucide="octagon"></i><span><strong>DETENER.</strong> Cierra el puño con cualquiera de las manos o pulsa DETENER. Si se pierde su seguimiento durante 200 ms, la simulación se desarma.</span></div>
         </div>
       </section>
     </div>

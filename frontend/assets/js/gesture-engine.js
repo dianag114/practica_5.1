@@ -10,7 +10,7 @@ const fingers = {
 const longFingers = ['index', 'middle', 'ring', 'pinky'];
 const degrees = 180 / Math.PI;
 const steering = Object.freeze({ left: 'ORUGAS_IZQUIERDA', right: 'ORUGAS_DERECHA', up: 'ADELANTE', down: 'ATRÁS' });
-const mechanisms = Object.freeze({ left: 'TORRETA_IZQUIERDA', right: 'TORRETA_DERECHA', up: 'DESCARGAR', down: 'EXCAVAR' });
+const mechanisms = Object.freeze({ left: 'TORRETA_IZQUIERDA', right: 'TORRETA_DERECHA', up: 'DESCARGAR' });
 
 function vector(from, to) {
   return { x: to.x - from.x, y: to.y - from.y, z: to.z - from.z };
@@ -64,6 +64,14 @@ export function measureHand(landmarks, { aspectRatio = 1, settings = gestureSett
   const states = longFingers.map((name) => digits[name].state);
   const extended = states.filter((state) => state === 'extended').length;
   const flexed = states.filter((state) => state === 'flexed').length;
+  const index = vector(points[5], points[8]);
+  const indexOnly = states[0] === 'extended' && extended === 1 && flexed >= 2;
+  const verticalIndex = indexOnly && Math.abs(index.y) > Math.hypot(index.x, index.y) * settings.indexVerticalRatio;
+  const pinchRatio = length(vector(points[4], points[8])) / palmLength;
+  // En la pinza la punta del índice sobresale de su nudillo. En un puño se recoge.
+  const palmInImage = palm.x ** 2 + palm.y ** 2;
+  const indexBeyondKnuckle = index.x * palm.x + index.y * palm.y > palmInImage * settings.pinchIndexProjection;
+  const pinchShape = indexBeyondKnuckle && digits.index.reach >= settings.pinchIndexReach;
   return {
     palmLength,
     center: {
@@ -74,11 +82,13 @@ export function measureHand(landmarks, { aspectRatio = 1, settings = gestureSett
       roll: Math.atan2(palm.x, -palm.y) * degrees,
       pitch: Math.atan2(palm.z, Math.hypot(palm.x, palm.y)) * degrees,
     },
-    pinchRatio: length(vector(points[4], points[8])) / palmLength,
+    pinchRatio,
+    pinchShape,
     fingers: digits,
-    fist: flexed >= 3 && extended === 0,
-    open: extended >= 3,
-    indexOnly: states[0] === 'extended' && extended === 1 && flexed >= 2,
+    fist: flexed >= 3 && extended === 0 && !pinchShape,
+    open: extended >= 3 && !(pinchShape && pinchRatio <= settings.pinchExitRatio),
+    indexOnly,
+    indexDirection: verticalIndex ? (index.y < 0 ? 'up' : 'down') : null,
     heuristicConfidence: states.filter((state) => state !== 'uncertain').length / states.length,
   };
 }
@@ -114,7 +124,7 @@ export function calibrateNeutral(hands, { aspectRatio = 1, settings = gestureSet
   const tracked = controlHands(measureHands(hands, { aspectRatio, settings }), settings, mode);
   if (!tracked) return null;
   const entries = Object.entries(tracked);
-  if (!entries.every(([side, hand]) => hand.open || (side === 'right' && hands.length === 2 && hand.fist))) return null;
+  if (!entries.every(([, hand]) => hand.open)) return null;
   return Object.fromEntries(entries.map(([side, hand]) => [side, neutralHand(hand)]));
 }
 
@@ -143,39 +153,16 @@ function relativeRoll(roll, neutralRoll) {
   return (roll - neutralRoll + 540) % 360 - 180;
 }
 
-function moveDirection({ x, y }, map, profile, previous) {
-  const horizontal = x > 0 ? map.right : map.left;
-  const vertical = y > 0 ? map.down : map.up;
-  const horizontalActive = Math.abs(x) >= (previous === horizontal ? profile.exit : profile.enter);
-  const verticalActive = Math.abs(y) >= (previous === vertical ? profile.exit : profile.enter);
-  if (horizontalActive && verticalActive && Math.abs(Math.abs(x) - Math.abs(y)) < 0.075) return 'diagonal';
-  if (!horizontalActive) return verticalActive ? vertical : null;
-  return verticalActive && Math.abs(y) > Math.abs(x) ? vertical : horizontal;
-}
-
-function displacement(hand, neutral) {
-  return {
-    // El video y el Canvas se muestran en espejo. El signo de x sigue esa vista.
-    x: (neutral.x - hand.center.x) / neutral.palmLength,
-    y: (hand.center.y - neutral.y) / neutral.palmLength,
-  };
-}
-
-function steer(hand, neutral, profile, previous) {
-  const move = moveDirection(displacement(hand, neutral), steering, profile, previous);
-  if (move) return move;
+function poseGesture(hand, neutral, commands, profile, settings, previous) {
+  if (hand.indexDirection) return commands[hand.indexDirection] ?? null;
+  const pinchThreshold = previous === 'EXCAVAR' ? settings.pinchExitRatio : settings.pinchEnterRatio;
+  if (commands === mechanisms && hand.pinchShape && hand.pinchRatio <= pinchThreshold) return 'EXCAVAR';
+  if (!hand.open) return null;
   const roll = relativeRoll(hand.inclination.roll, neutral.roll);
-  const tilt = roll > 0 ? steering.left : steering.right;
+  // El video y el Canvas se muestran en espejo. Un giro positivo apunta a la izquierda visible.
+  const tilt = roll > 0 ? commands.left : commands.right;
   const threshold = previous === tilt ? profile.tiltExit : profile.tiltEnter;
   return Math.abs(roll) >= threshold ? tilt : null;
-}
-
-function actuate(hand, neutral, profile, settings, previous) {
-  if (hand.fist) return null;
-  const pinchThreshold = previous === 'EXCAVAR' ? settings.pinchExitRatio : settings.pinchEnterRatio;
-  if (hand.pinchRatio <= pinchThreshold) return 'EXCAVAR';
-  if (hand.indexOnly) return 'DESCARGAR';
-  return moveDirection(displacement(hand, neutral), mechanisms, profile, previous);
 }
 
 export function interpret(hands, {
@@ -185,8 +172,9 @@ export function interpret(hands, {
   const measured = measureHands(hands, { aspectRatio, settings });
   const result = (kind, reason, gesture = null) => ({ kind, reason, gesture, hands: measured });
 
-  if (measured.length && measured.every(({ geometry }) => geometry?.fist)) {
-    return result('stop', measured.length === 1 ? 'Puño cerrado' : 'Ambos puños');
+  const fists = measured.filter(({ geometry }) => geometry?.fist).length;
+  if (fists) {
+    return result('stop', fists === 1 ? 'Puño cerrado' : 'Ambos puños');
   }
   if (!measured.length || measured.some(({ geometry }) => !geometry)) {
     return result('lost', 'Muestra una mano a la cámara');
@@ -199,8 +187,6 @@ export function interpret(hands, {
       : 'Muestra una sola mano para la función seleccionada';
     return result('ambiguous', hint);
   }
-  if (tracked.left?.fist) return result('ambiguous', 'Mantén abierta la mano izquierda');
-
   if (!neutral) return result('calibration', 'Mano detectada. Colócala recta para calibrar');
   const usable = Object.entries(tracked).filter(([key]) => neutral[key]);
   if (!usable.length) return result('lost', 'Vuelve a mostrar la mano calibrada');
@@ -211,12 +197,9 @@ export function interpret(hands, {
 
   const candidates = usable.map(([side, hand]) => {
     const drives = side === 'left' || (side === 'single' && mode === 'orugas');
-    return drives
-      ? steer(hand, neutral[side], profile, previous)
-      : actuate(hand, neutral[side], profile, settings, previous);
+    return poseGesture(hand, neutral[side], drives ? steering : mechanisms, profile, settings, previous);
   }).filter(Boolean);
 
-  if (candidates.includes('diagonal')) return result('ambiguous', 'Desplaza la mano en una sola dirección');
   if (candidates.length > 1) return result('ambiguous', 'Mueve una sola mano');
   return candidates.length
     ? result('gesture', 'Gesto reconocido', candidates[0])

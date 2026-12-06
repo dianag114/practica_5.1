@@ -16,8 +16,8 @@ Abre [localhost:5500](http://127.0.0.1:5500/). En Windows puedes usar `py` en lu
 
 1. Pulsa **Iniciar cámara** y concede permiso. El detector carga el WASM y el modelo desde el propio sitio.
 2. En **Automática**, muestra la izquierda para controlar las orugas o la derecha para la torreta y la pala. Si quieres controlar las dos funciones con cualquiera de tus manos, elige **Orugas** o **Torreta y pala** en **Función de la mano**.
-3. Pulsa **Armar simulación** y muestra una palma abierta y recta. Se guarda el centro de la mano visible y el panel avisa cuando se confirma la postura neutra. Usa **Calibrar postura** si quieres guardar otro centro antes de armar.
-4. Haz el movimiento y vuelve al centro para repetirlo. La detección se muestra junto a la cámara y la excavadora virtual reproduce el gesto estable. Si cambias de función, arma de nuevo.
+3. Pulsa **Armar simulación** y muestra una palma abierta y recta. El panel guarda su ángulo de reposo y avisa cuando se confirma la postura neutra. Usa **Calibrar postura** si quieres guardar otro ángulo antes de armar.
+4. Haz el gesto y vuelve a la palma abierta y recta para repetirlo. La detección se muestra junto a la cámara y la excavadora virtual reproduce el gesto estable. Si se desarma al cambiar de mano, pulsa **Armar simulación** con la nueva palma abierta y recta.
 5. Cierra el puño, pulsa **DETENER** o usa **Esc** para detener. El botón y **Esc** cierran la cámara. La pérdida de seguimiento o una ambigüedad de 200 ms desarman la simulación.
 
 ## Carpetas y flujo
@@ -59,27 +59,27 @@ MediaPipe interpreta los píxeles originales. El video y el Canvas reflejan la m
 
 | Mano en modo Automática | Movimiento visto en el espejo | Resultado |
 | --- | --- | --- |
-| Izquierda | Sube la palma | Avanzar |
-| Izquierda | Baja la palma | Retroceder |
-| Izquierda | Lleva o inclina la palma a tu izquierda | Girar orugas a la izquierda |
-| Izquierda | Lleva o inclina la palma a tu derecha | Girar orugas a la derecha |
-| Derecha | Lleva la palma a tu izquierda | Girar torreta a la izquierda |
-| Derecha | Lleva la palma a tu derecha | Girar torreta a la derecha |
-| Derecha | Baja la palma o haz una pinza con pulgar e índice | Excavar |
-| Derecha | Sube la palma o extiende solo el índice | Descargar |
-| La mano visible | Cierra el puño | DETENER inmediato |
+| Izquierda | Extiende solo el índice hacia arriba | Avanzar |
+| Izquierda | Extiende solo el índice hacia abajo | Retroceder |
+| Izquierda | Inclina la palma abierta hacia la izquierda | Girar orugas a la izquierda |
+| Izquierda | Inclina la palma abierta hacia la derecha | Girar orugas a la derecha |
+| Derecha | Inclina la palma abierta hacia la izquierda | Girar torreta a la izquierda |
+| Derecha | Inclina la palma abierta hacia la derecha | Girar torreta a la derecha |
+| Derecha | Junta el pulgar y el índice como una pinza | Excavar |
+| Derecha | Extiende solo el índice hacia arriba | Descargar |
+| Cualquiera | Cierra el puño | DETENER inmediato |
 
-Muestra una sola mano. En los modos de función manual puedes usar esa misma mano para toda la guía. Para repetir una acción, vuelve al centro antes de hacer el mismo gesto. El rótulo «Uninstall» del mando de referencia se interpretó como descarga de la pala en el simulador.
+Muestra una sola mano. En los modos de función manual puedes usar esa misma mano para toda la guía. El rótulo «Uninstall» del mando de referencia se interpretó como descarga de la pala en el simulador.
 
-Los 21 landmarks por mano incluyen la muñeca (0), el pulgar (1–4), el índice (5–8), el medio (9–12), el anular (13–16) y el meñique (17–20). El centro de la palma se calcula entre 0 y 9 y se promedia durante la calibración. Los desplazamientos se comparan con ese centro y se normalizan por el tamaño de la palma. El vector 0→9 mide la inclinación lateral izquierda. Los ángulos de los dedos permiten identificar los puños y el índice. La pinza usa la distancia 4–8 dividida entre la longitud 0–9.
+Los 21 landmarks por mano incluyen la muñeca (0), el pulgar (1–4), el índice (5–8), el medio (9–12), el anular (13–16) y el meñique (17–20). El vector 0→9 mide la inclinación lateral respecto del ángulo calibrado. Los ángulos de los dedos permiten reconocer la palma abierta, los puños y el índice extendido. El vector 5→8 determina hacia dónde apunta el índice. La pinza usa la distancia 4–8 dividida entre la longitud 0–9 y comprueba que la punta del índice sobresalga del nudillo.
 
-| Sensibilidad | Desplazamiento mínimo | Tiempo de confirmación |
+| Sensibilidad | Inclinación mínima de palma | Tiempo de confirmación |
 | --- | --- | --- |
-| Muy alta (predeterminada) | 18 % del tamaño de la palma | 120 ms |
-| Alta | 26 % | 165 ms |
-| Estándar | 36 % | 250 ms |
+| Muy alta (predeterminada) | 13° | 120 ms |
+| Alta | 17° | 165 ms |
+| Estándar | 22° | 250 ms |
 
-La histéresis usa un umbral más bajo al regresar al centro. Dos gestos simultáneos, diagonales ambiguas o la pérdida de la mano activa durante 200 ms desarman el control. Los ocho movimientos son acciones del simulador; su asociación con códigos de AWS requiere el catálogo real.
+La histéresis usa un umbral más bajo al volver a poner recta la palma. Dos gestos simultáneos o la pérdida de la mano activa durante 200 ms desarman el control. Los ocho movimientos son acciones del simulador. Su asociación con códigos de AWS requiere el catálogo real.
 
 ## Verificación
 

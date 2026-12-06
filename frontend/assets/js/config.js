@@ -26,14 +26,17 @@ export const gestureSettings = Object.freeze({
   flexedAngle: 138,
   extendedReach: 0.86,
   flexedReach: 0.83,
+  indexVerticalRatio: 0.7,
+  pinchIndexProjection: 0.05,
+  pinchIndexReach: 0.55,
   pinchEnterRatio: 0.32,
   pinchExitRatio: 0.44,
 });
 
 export const sensitivity = Object.freeze({
-  'muy-alta': Object.freeze({ enter: 0.18, exit: 0.10, tiltEnter: 13, tiltExit: 8, confirmMs: 120 }),
-  alta: Object.freeze({ enter: 0.26, exit: 0.15, tiltEnter: 17, tiltExit: 11, confirmMs: 165 }),
-  normal: Object.freeze({ enter: 0.36, exit: 0.22, tiltEnter: 22, tiltExit: 13, confirmMs: 250 }),
+  'muy-alta': Object.freeze({ tiltEnter: 13, tiltExit: 8, confirmMs: 120 }),
+  alta: Object.freeze({ tiltEnter: 17, tiltExit: 11, confirmMs: 165 }),
+  normal: Object.freeze({ tiltEnter: 22, tiltExit: 13, confirmMs: 250 }),
 });
 export const defaultSensitivity = 'muy-alta';
 

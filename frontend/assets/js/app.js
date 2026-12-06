@@ -152,7 +152,7 @@ ui.startButton.addEventListener('click', async () => {
           aspectRatio, neutral, previous: commands.previous, active: commands.activeGesture, profile, mode,
         });
         if (preparation && observation.kind === 'stop') {
-          ui.setCandidate({ kind: 'calibration', reason: 'Abre la palma para guardar el centro' });
+          ui.setCandidate({ kind: 'calibration', reason: 'Abre y endereza la palma para calibrar' });
         } else {
           ui.setCandidate(observation);
         }
@@ -213,8 +213,8 @@ function startPreparation(kind, armAfter = false) {
     }, gestureTiming.preparationTimeoutMs),
   };
   showSimulation(isCalibration
-    ? 'Mantén una palma recta hasta que se guarde el centro.'
-    : 'Vuelve al centro con la mano calibrada.');
+    ? 'Mantén la palma abierta y recta para calibrar.'
+    : 'Vuelve a poner recta la palma calibrada.');
 }
 
 function updatePreparation(hands, observation, aspectRatio, now) {
@@ -230,17 +230,22 @@ function updatePreparation(hands, observation, aspectRatio, now) {
     stage.samples.push(sample);
     if (now - stage.since < gestureTiming.calibrationMs || stage.samples.length < 4) return;
 
-    neutral = averageNeutral(stage.samples);
+    neutral = { ...neutral, ...averageNeutral(stage.samples) };
     clearPreparation();
     ui.setCalibrationStatus('Postura neutra calibrada');
     ui.log('Postura neutra calibrada.');
     if (stage.armAfter) startPreparation('arm');
-    else showSimulation('Centro guardado. Pulsa Armar simulación.');
+    else showSimulation('Postura guardada. Pulsa Armar simulación.');
     return;
   }
 
   if (observation.kind !== 'neutral') {
     stage.since = null;
+    if (observation.kind === 'lost' && mode === 'auto' &&
+        calibrateNeutral(hands, { aspectRatio, mode })) {
+      ui.setCalibrationStatus('Esperando postura estable…');
+      startPreparation('calibrate', true);
+    }
     return;
   }
   stage.since ??= now;
@@ -248,7 +253,7 @@ function updatePreparation(hands, observation, aspectRatio, now) {
   clearPreparation();
   commands.arm(now);
   commands.update(observation, now);
-  showSimulation('Armada. Mantén el centro un instante.');
+  showSimulation('Armada. Mantén la palma recta un instante.');
   ui.log('Simulación local armada.');
   watchdog = setInterval(() => showTemporalEvent(commands.tick(performance.now())), 25);
 }

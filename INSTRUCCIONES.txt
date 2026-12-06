@@ -8,7 +8,11 @@ En Windows puedes usar py en lugar de python3. Abre http://127.0.0.1:5500
 e inicia la cámara. Pulsa Armar simulación y muestra una palma abierta y recta.
 La izquierda controla las orugas y la derecha la torreta y la pala. También
 puedes elegir Orugas o Torreta y pala y usar cualquiera de tus manos.
-En Cómo colocar las manos encontrarás las direcciones de los ocho movimientos.
+En Automática, el índice izquierdo hacia arriba o abajo hace avanzar o retroceder.
+Inclina la palma abierta izquierda para girar las orugas y la derecha para girar
+la torreta. Con la mano derecha, junta pulgar e índice para excavar o apunta
+con el índice hacia arriba para descargar. Muestra una mano a la vez y vuelve
+a poner la palma abierta y recta para repetir un gesto.
 
 Un puño, DETENER o Escape desarman de inmediato. El modo AWS requiere
 los contratos verificados. Consulta README.md para gestos, pruebas y Vercel.
