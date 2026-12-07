@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { defaultSensitivity, gestureSettings, sensitivity } from '../frontend/assets/js/config.js';
-import { createCommandController } from '../frontend/assets/js/command-controller.js';
-import { averageNeutral, calibrateNeutral, interpret, measureHand, stableNeutral } from '../frontend/assets/js/gesture-engine.js';
-import { movementTarget } from '../frontend/assets/js/simulator.js';
+import { defaultSensitivity, gestureSettings, sensitivity } from '../assets/js/config.js';
+import { createCommandController } from '../assets/js/command-controller.js';
+import { averageNeutral, calibrateNeutral, interpret, measureHand, stableNeutral } from '../assets/js/gesture-engine.js';
+import { movementTarget } from '../assets/js/simulator.js';
 
 function hand(side, {
   pose = 'open', roll = 0, pitch = 0, pinchRatio, scale = 1, aspectRatio = 1, sideScore = 0.99, shiftX = 0, shiftY = 0,

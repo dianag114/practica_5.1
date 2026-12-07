@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { setTimeout } from 'node:timers/promises';
-import { remoteSettings } from '../frontend/assets/js/config.js';
-import { createApiClient } from '../frontend/assets/js/api-client.js';
-import { createWsClient } from '../frontend/assets/js/ws-client.js';
+import { remoteSettings } from '../assets/js/config.js';
+import { createApiClient } from '../assets/js/api-client.js';
+import { createWsClient } from '../assets/js/ws-client.js';
 
 // Contratos ficticios exclusivos de las pruebas. Los transportes son dobles locales.
 const restContract = {

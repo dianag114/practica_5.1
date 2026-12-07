@@ -1,8 +1,8 @@
 PRÁCTICA 5.1 · SIMULACIÓN LOCAL DE GESTOS
 
-Abre frontend/index.html con Live Server o inicia el servidor desde la raíz:
+Abre index.html con Live Server o inicia el servidor desde la raíz.
 
-    python3 -m http.server 5500 --bind 127.0.0.1 --directory frontend
+    python3 -m http.server 5500 --bind 127.0.0.1
 
 En Windows puedes usar py en lugar de python3. Abre http://127.0.0.1:5500
 e inicia la cámara. Pulsa Armar simulación y muestra una palma abierta y recta.

@@ -6,13 +6,13 @@ Estación web independiente para interpretar gestos con una sola mano y controla
 
 ## Probar el panel
 
-Sirve la carpeta `frontend/` desde la raíz del repositorio.
+Inicia el servidor desde la raíz del repositorio.
 
 ```sh
-python3 -m http.server 5500 --bind 127.0.0.1 --directory frontend
+python3 -m http.server 5500 --bind 127.0.0.1
 ```
 
-Abre [localhost:5500](http://127.0.0.1:5500/). En Windows puedes usar `py` en lugar de `python3`. Con Live Server abre `frontend/index.html`. La cámara se habilita en localhost o HTTPS.
+Abre [localhost:5500](http://127.0.0.1:5500/). En Windows puedes usar `py` en lugar de `python3`. Con Live Server abre `index.html`. La cámara se habilita en localhost o HTTPS.
 
 1. Pulsa **Iniciar cámara** y concede permiso. El detector carga el WASM y el modelo desde el propio sitio.
 2. En **Automática**, muestra la izquierda para controlar las orugas o la derecha para la torreta y la pala. Si quieres controlar las dos funciones con cualquiera de tus manos, elige **Orugas** o **Torreta y pala** en **Función de la mano**.
@@ -24,17 +24,16 @@ Abre [localhost:5500](http://127.0.0.1:5500/). En Windows puedes usar `py` en lu
 
 ```text
 practica-5-1-cv-iot/
-├── frontend/
-│   ├── index.html
-│   └── assets/
-│       ├── css/          Estilos del panel y Bootstrap
-│       ├── js/           Módulos ES y biblioteca de iconos
-│       ├── images/       Imagen de portada
-│       ├── fonts/        Tipografías
-│       ├── licenses/     Licencias de fuentes y bibliotecas
-│       ├── vendor/       MediaPipe, WASM, modelo oficial y licencia
-│       └── favicon/
-│           └── favicon.png
+├── index.html
+├── assets/
+│   ├── css/          Estilos del panel y Bootstrap
+│   ├── js/           Módulos ES y biblioteca de iconos
+│   ├── images/       Imagen de portada
+│   ├── fonts/        Tipografías
+│   ├── licenses/     Licencias de fuentes y bibliotecas
+│   ├── vendor/       MediaPipe, WASM, modelo oficial y licencia
+│   └── favicon/
+│       └── favicon.png
 ├── tests/
 ├── INSTRUCCIONES.txt
 ├── package.json
@@ -42,7 +41,7 @@ practica-5-1-cv-iot/
 └── README.md
 ```
 
-| Módulo en `frontend/assets/js/` | Responsabilidad |
+| Módulo en `assets/js/` | Responsabilidad |
 | --- | --- |
 | `camera.js` | Solicita cámara sin audio, sincroniza video y Canvas y libera los tracks. |
 | `hand-tracker.js` | Carga Hand Landmarker en modo VIDEO y admite hasta dos detecciones. Procesa solo fotogramas nuevos y limita la inferencia a 30 FPS. |
@@ -104,7 +103,7 @@ Para integrar con CONTROL, reutiliza el motor puro de gestos y agrega su salida 
 
 ## Despliegue en Vercel
 
-Importa este repositorio con la raíz del proyecto en el repositorio. `vercel.json` configura un sitio estático y publica `frontend/`. En el enlace HTTPS comprueba los permisos de cámara y la carga del modelo y WASM. Conserva las claves en el servicio autorizado y revisa CORS cuando exista la conexión a AWS.
+Importa el repositorio con el directorio raíz de Vercel apuntando a la raíz del proyecto. `vercel.json` copia `index.html` y `assets/` a `dist/` para publicar el sitio estático. En el enlace HTTPS comprueba los permisos de cámara y la carga del modelo y WASM. Conserva las claves en el servicio autorizado y revisa CORS cuando exista la conexión a AWS.
 
 ## Créditos
 

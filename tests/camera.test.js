@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createCamera } from '../frontend/assets/js/camera.js';
+import { createCamera } from '../assets/js/camera.js';
 
 function stubGlobal(context, key, value) {
   const previous = Object.getOwnPropertyDescriptor(globalThis, key);
