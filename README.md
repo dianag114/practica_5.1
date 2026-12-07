@@ -33,7 +33,8 @@ practica-5-1-cv-iot/
 │       ├── fonts/        Tipografías
 │       ├── licenses/     Licencias de fuentes y bibliotecas
 │       ├── vendor/       MediaPipe, WASM, modelo oficial y licencia
-│       └── favicon.png
+│       └── favicon/
+│           └── favicon.png
 ├── tests/
 ├── INSTRUCCIONES.txt
 ├── package.json
